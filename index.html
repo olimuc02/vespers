@@ -490,9 +490,8 @@ function cleanName(raw, lenient=false){
   if(!n) return {err:'Add your name so we know who you are.'};
   if(/[^\p{L}\s'’.-]/u.test(n)) return {err:'Just letters please. No numbers, emojis or symbols.'};
   const parts = n.replace(/\./g,' ').split(' ').filter(Boolean);
-  if(n.length>24) return {err:'That\'s a bit long. First name and last initial is perfect.'};
+  if(n.length>24) return {err:'That\'s a bit long. Just your first name is fine.'};
   if(!lenient){
-    if(parts.length<2) return {err:'Add your last initial too, like “Maya R.”'};
     if(parts[0].length<2) return {err:'Start with your real first name.'};
     if(/(\p{L})\1\1/iu.test(n)) return {err:'That doesn\'t look like a real name.'};
     const low = norm(n), words = low.split(' ');
@@ -1098,8 +1097,8 @@ function joinView(err=''){
       <label class="lbl">Session Code</label>
       <input name="code" class="codein" maxlength="6" autocomplete="off" autocapitalize="characters" value="${esc(code)}" placeholder="ABCD">
       <label class="lbl">Your Real Name</label>
-      <input name="name" maxlength="24" autocomplete="name" autocapitalize="words" value="${esc(last?.name||'')}" placeholder="Maya R." style="font-size:20px">
-      <div class="namehint">First name and last initial. Real names only: nicknames get removed.</div>
+      <input name="name" maxlength="24" autocomplete="name" autocapitalize="words" value="${esc(last?.name||'')}" placeholder="Maya" style="font-size:20px">
+      <div class="namehint">Your real first name. Nicknames get removed.</div>
       <div class="err" id="joinErr">${esc(err)}</div>
       <label class="lbl">Pick Your Buddy</label>
       <input type="hidden" name="emoji" value="${esc(P.emoji)}">
@@ -1122,7 +1121,7 @@ async function playerJoin(code, name, emoji){
   let pid = localStorage.getItem('vesp_pid_'+code);
   const ps = await F.getDocs(playersCol(code));
   const taken = ps.docs.find(d=>d.id!==pid && norm(d.data().name)===norm(name));
-  if(taken) throw `Someone already joined as “${name}”. Add your last initial.`;
+  if(taken) throw `Someone already joined as “${name}”. Add your last initial, like “${name} R.”`;
   if(!pid){ pid = uid(10); localStorage.setItem('vesp_pid_'+code, pid); }
   const existing = ps.docs.find(d=>d.id===pid);
   if(existing){ name = existing.data().name || name; await F.updateDoc(playerRef(code,pid), {emoji:P.emoji, away:false}); }
