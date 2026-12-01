@@ -227,11 +227,11 @@ a.btn{text-decoration:none;color:inherit}
 .gate{max-width:380px;margin:14vh auto;padding:0 22px}
 
 /* big screen */
-body.screen .stage{max-width:1100px;padding-top:40px}
-body.screen .passage{font-size:32px}
-body.screen .q{font-size:40px}
-body.screen .opt{font-size:28px;min-height:110px}
-body.screen .note-text{font-size:54px}
+body.screen .stage, .scr-in .stage{max-width:1100px;padding-top:40px}
+body.screen .passage, .scr-in .passage{font-size:32px}
+body.screen .q, .scr-in .q{font-size:40px}
+body.screen .opt, .scr-in .opt{font-size:28px;min-height:110px}
+body.screen .note-text, .scr-in .note-text{font-size:54px}
 .corner{position:fixed;right:18px;top:14px;font-weight:800;color:var(--mute);font-size:18px;z-index:3}
 .corner b{color:var(--amber);letter-spacing:.12em}
 .bigjoin{text-align:center;padding-top:6vh}
@@ -326,6 +326,31 @@ body.screen .note-text{font-size:54px}
 .pairc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center;font-weight:700}
 .pairc .e{font-size:30px}
 
+.phone{border:9px solid #0b0a14;border-radius:34px;overflow:hidden;background:var(--bg);flex:none;box-shadow:0 20px 50px #0007,0 0 0 1px var(--line2)}
+.phone-in{width:390px;transform-origin:top left;overflow:hidden;pointer-events:none;position:relative}
+.scr{width:620px;height:388px;border-radius:12px;overflow:hidden;border:1px solid var(--line2);background:var(--bg);flex:none}
+.scr-in{width:1280px;height:800px;transform:scale(.4844);transform-origin:top left;overflow:hidden;pointer-events:none;position:relative}
+.pvm{position:fixed;inset:0;z-index:90;background:#0c0a18f5;display:flex;flex-direction:column;align-items:center;padding:18px 20px 30px;overflow:auto}
+.pvm-top{width:100%;max-width:1000px;display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.pvm-body{display:flex;gap:30px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.pvm-lab{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:8px;text-align:center}
+.seg{display:inline-flex;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{padding:6px 12px;border-radius:8px;font-size:13px;font-weight:600;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink)}
+.livepv{display:flex;gap:14px;align-items:flex-start;margin:14px 0}
+.livepv .preview{flex:1;margin:0;min-width:0}
+.livepv .side{flex:none;width:236px}
+.namehint{font-size:13px;color:var(--mute);margin-top:6px}
+@media (max-width:1180px){ .livepv{flex-direction:column;align-items:center} .livepv .preview{width:100%} }
+
+.rhead{font-family:var(--fun);font-weight:800;font-size:22px;margin:0 0 10px}
+body.screen .rhead,.scr-in .rhead{font-size:36px}
+.leadnote{background:#9d7bff1f;border:1px solid #9d7bff66;color:#d9ccff;border-radius:12px;padding:10px 12px;font-size:14px;margin-top:12px}
+.explain{text-align:center;font-size:17px;margin:14px auto 0;max-width:560px;color:var(--ink)}
+details.fmt{margin-top:10px;font-size:14px;color:var(--mute)}
+details.fmt summary{cursor:pointer;font-weight:600}
+details.fmt pre{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px;white-space:pre-wrap;font-size:13px;color:var(--ink)}
+
 @media (max-width:980px){
   .live{grid-template-columns:1fr;height:auto}
   .rail{max-height:220px;border-right:0;border-bottom:1px solid var(--line)}
@@ -414,6 +439,30 @@ async function sha(s){ const b = await crypto.subtle.digest('SHA-256', new TextE
 function qrSvg(text, cell=4){ try{ const q=qrcode(0,'M'); q.addData(text); q.make(); return q.createSvgTag({cellSize:cell, margin:2}); }catch(e){ return ''; } }
 const JOIN_BASE = location.origin + location.pathname.replace(/index\.html$/,'');
 const joinUrl = code => JOIN_BASE + '?r=' + code;
+
+/* ------------------------------ real names only ------------------------------ */
+const BAD_PARTS = ['fuck','shit','bitch','nigg','porn','penis','vagina','whore','slut','hitler','nazi','retard','cunt','pussy','dildo','horny'];
+const BAD_WORDS = new Set('ass butt butthole butthead dick cock cum sex sexy boob boobs tits poop poopy pee fart farts nut nuts balls weiner wiener booty thicc gyatt'.split(' '));
+const GOOFY_FIRST = new Set(('sus sussy bruh lol lmao lmfao rofl noob pickle nugget sigma skibidi rizz rizzler ligma deez yeet chungus goofy goober boss god jesus satan devil lucifer batman spiderman superman ironman mario luigi shrek sonic pikachu elon trump obama biden admin leader teacher pastor anonymous anon nobody somebody idk test tester guest user player your ur mom momma yo mama daddy baby doggo potato banana toilet ohio fanum mewing npc bot robot hacker legend pro gamer hello hi hey name me you none null nil asdf qwerty big lil mr mrs miss sir lord captain dr doctor the not im iam its king queen prince princess emperor sensei master chief kid dude bro bestie unknown secret mystery ghost alien ninja').split(' '));
+const PRANK_NAMES = ['ben dover','mike hunt','hugh jass','phil mcracken','mike oxlong','hugh mungus','joe mama','seymour butts','jenny talia','ivana tinkle','moe lester','dixie normous','harry balls','hugh janus','amanda hugginkiss','sugma','bofa','ligma','sawcon','updog','deez nuts','your mom'];
+// Returns {name} (tidied) or {err}. Leader edits are lenient (one word is fine, no nickname check).
+function cleanName(raw, lenient=false){
+  let n = String(raw||'').normalize('NFC').replace(/\s+/g,' ').trim();
+  if(!n) return {err:'Add your name so we know who you are.'};
+  if(/[^\p{L}\s'’.-]/u.test(n)) return {err:'Just letters please. No numbers, emojis or symbols.'};
+  const parts = n.replace(/\./g,' ').split(' ').filter(Boolean);
+  if(n.length>24) return {err:'That\'s a bit long. First name and last initial is perfect.'};
+  if(!lenient){
+    if(parts.length<2) return {err:'Add your last initial too, like “Maya R.”'};
+    if(parts[0].length<2) return {err:'Start with your real first name.'};
+    if(/(\p{L})\1\1/iu.test(n)) return {err:'That doesn\'t look like a real name.'};
+    const low = norm(n), words = low.split(' ');
+    if(BAD_PARTS.some(b=>low.replace(/ /g,'').includes(b)) || words.some(w=>BAD_WORDS.has(w))) return {err:'Use your real name, please.'};
+    if(GOOFY_FIRST.has(words[0]) || PRANK_NAMES.some(x=>low.includes(x)) || PRANK_NAMES.includes(words[0])) return {err:'Real names only, please. Nicknames get removed.'};
+  }
+  const fixed = parts.map((w,i)=>{ const base = w===w.toUpperCase() || w===w.toLowerCase() ? w[0].toUpperCase()+w.slice(1).toLowerCase() : w[0].toUpperCase()+w.slice(1); return (i===parts.length-1 && parts.length>1 && w.length===1) ? base+'.' : base; }).join(' ');
+  return {name:fixed};
+}
 
 /* ------------------------------ text tools ------------------------------ */
 const STOP = new Set(('about above after again against because been before being below between both could did does doing down during each from further have having here hers herself himself into itself just more most myself once only other ought ours ourselves over same should some such than that their theirs them themselves then there these they this those through under until very were what when where which while whom with would your yours yourself yourselves always never every something anything nothing everything someone anyone everyone another really things thing people little great maybe still though think know going even many much also like make made want well back come came gives given take took look looked said says tell told says seems ever away today today’s’ youre theyre dont cant wont didnt doesnt isnt wasnt arent weve youve thats whats heres theres lets around without within become became sometimes whatever whenever however because might shall must upon unto thee thou thy hath shall will also says said again often usually simply first second third ones just able years year time times day days').split(/\s+/));
@@ -693,7 +742,7 @@ function vLobby(role){
     ${mineParts.length?`<div class="upnext" style="margin:18px auto;max-width:360px">You're reading part ${mineParts.join(' and ')}.</div>`:''}
     <div class="chips mt">${ros.map(p=>`<span class="chip" ${teamsOn()?chipStyle(p.id):p.id===P.pid?'style="border-color:var(--amber)"':''}><span class="e">${esc(p.e)}</span>${esc(p.n)}</span>`).join('')}</div>
     <div class="tipbox" style="text-align:left;max-width:380px;margin:26px auto 0">
-      <b>Phone down, eyes up.</b> Points come from paying attention. If you leave this screen for another app, you lose 100 points and ${esc(leaderName())} can see it.
+      <b>Phone down, eyes up.</b> Real names only: ${esc(leaderName())} can rename or remove nicknames. Points come from paying attention. If you leave this screen for another app, you lose 100 points and ${esc(leaderName())} can see it.
     </div>
   </div>`;
 }
@@ -709,10 +758,11 @@ function vRead(st, role){
   const done = r.readDone?.[st.id];
   const listen = st.mode==='listen' && !mine && !all;
   let h = `<div class="eyebrow">Reading · Part ${n} of ${tot}</div>`;
+  const rh = st.heading ? `<div class="rhead">${esc(st.heading)}</div>` : '';
   if(mine){
     if(!P.buzzed['r'+st.id]){ P.buzzed['r'+st.id]=1; vibrate([250,120,250,120,400]); sfx('turn'); setTimeout(()=>confetti(40),50); }
     h += `<div class="myturn"><div class="mt1">Your Turn To Read</div><div class="mt2">Read it out loud, nice and slow.</div></div>
-      <div class="passage big">${fmt(st.text)}</div>
+      ${rh}<div class="passage big">${fmt(st.text)}</div>
       <div class="mt">${done?`<div class="verdict good"><div class="v1">Thank you!</div>+200</div>`:`<button class="btn primary big wide" data-act="readDone">I'm Done Reading</button>`}</div>`;
     return h;
   }
@@ -730,7 +780,7 @@ function vRead(st, role){
     }
     return h + `</div>`;
   }
-  return h + `<div class="passage">${fmt(st.text)}</div>`;
+  return h + rh + `<div class="passage">${fmt(st.text)}</div>`;
 }
 function whoAnswers(st){ return R().assign?.[st.id] || 'all'; }
 function canAnswer(st, role){ if(role!=='player') return false; const w=whoAnswers(st); return w==='all' || w===P.pid; }
@@ -759,6 +809,7 @@ function vChoice(st, role){
     }
     h += `<div class="bars">${opts.map((o,i)=>`<div class="bar ${!isPoll && i===correctIdx?'right':''}"><i style="width:${((counts[i]||0)/total)*100}%;background:var(--${letters[i]==='T'?'B':letters[i]==='F'?'A':letters[i]})"></i><span>${esc(o)}</span><b>${counts[i]||0}</b></div>`).join('')}</div>`;
     if(isWho && st.ref) h += `<p class="center muted mt">${esc(opts[correctIdx])} · ${esc(st.ref)}</p>`;
+    if(st.explain) h += `<p class="explain">${fmt(st.explain)}</p>`;
     return h;
   }
   const left = timeLeft(st);
@@ -805,7 +856,7 @@ function vGap(st, role){
   if(reveal){
     const res=r.results?.[st.id]||{};
     if(role==='player' && canAnswer(st, role)) h += (mineAns?.ok ? goodVerdict(st, mineAns) : badVerdict(st, mineAns, mineAns?`You wrote “${esc(mineAns.v)}”.`:'')) + rankLine();
-    h += `<div class="center"><div class="muted">The missing word</div><div style="font-size:40px;font-weight:800;color:var(--amber2)">${esc(st.answer)}</div>${res.total?`<p class="muted">${res.ok||0} of ${res.total} got it</p>`:''}</div>`;
+    h += `<div class="center"><div class="muted">The missing word</div><div style="font-size:40px;font-weight:800;color:var(--amber2)">${esc(st.answer)}</div>${res.total?`<p class="muted">${res.ok||0} of ${res.total} got it</p>`:''}${st.explain?`<p class="explain">${fmt(st.explain)}</p>`:''}</div>`;
     return h;
   }
   const left=timeLeft(st); const expired = left!=null && left<=0;
@@ -819,7 +870,7 @@ function vGap(st, role){
 function vOpen(st, role){
   const r=R(); const res=r.results?.[st.id]; const mineAns=P.ans[st.id];
   const label = TYPES[st.type].label;
-  let h = `<div class="eyebrow">${label}</div>${st.type==='prayer'?'':hotBanner(st, role)}<div class="q">${qText(st.q)}</div>`;
+  let h = `<div class="eyebrow">${esc(st.heading||label)}</div>${st.type==='prayer'?'':hotBanner(st, role)}<div class="q">${qText(st.q)}</div>`;
   if(st.type==='prayer'){
     if(role==='player'){
       h += `<p class="muted" style="margin-top:-8px">Only ${esc(leaderName())} sees this. Not the screen, not the others.</p>
@@ -1007,13 +1058,14 @@ function joinView(err=''){
     <form id="joinForm" data-form="join" style="margin-top:34px">
       <label class="lbl">Session Code</label>
       <input name="code" class="codein" maxlength="6" autocomplete="off" autocapitalize="characters" value="${esc(code)}" placeholder="ABCD">
-      <label class="lbl">Your Name</label>
-      <input name="name" maxlength="20" autocomplete="given-name" value="${esc(last?.name||'')}" placeholder="First name" style="font-size:20px">
+      <label class="lbl">Your Real Name</label>
+      <input name="name" maxlength="24" autocomplete="name" autocapitalize="words" value="${esc(last?.name||'')}" placeholder="Maya R." style="font-size:20px">
+      <div class="namehint">First name and last initial. Real names only: nicknames get removed.</div>
+      <div class="err" id="joinErr">${esc(err)}</div>
       <label class="lbl">Pick Your Buddy</label>
       <input type="hidden" name="emoji" value="${esc(P.emoji)}">
       <div class="emo">${AVATARS.map(a=>`<button type="button" class="${a===P.emoji?'on':''}" data-act="pickEmoji" data-e="${a}">${a}</button>`).join('')}</div>
       <button class="btn primary big wide" style="margin-top:20px">Join</button>
-      <div class="err" id="joinErr">${esc(err)}</div>
     </form>
     <div class="tipbox"><b>Tip:</b> turn on Do Not Disturb before you join. On iPhone you can lock yourself into this screen with <b>Guided Access</b> (Settings › Accessibility › Guided Access, then triple-click the side button).</div>
   </div>`;
@@ -1021,9 +1073,9 @@ function joinView(err=''){
 async function playerJoin(code, name, emoji){
   if(emoji){ P.emoji = emoji; localStorage.setItem('vesp_emoji', emoji); }
   sfx('pop');
-  code = code.trim().toUpperCase(); name = name.trim().replace(/\s+/g,' ');
+  code = code.trim().toUpperCase();
   if(!/^[A-Z0-9]{4,6}$/.test(code)) throw 'Enter the code shown on the screen.';
-  if(!name) throw 'Add your name so we know who you are.';
+  const cn = cleanName(name); if(cn.err) throw cn.err; name = cn.name;
   await cloud();
   const snap = await F.getDoc(roomRef(code));
   if(!snap.exists()) throw 'No session with that code. Check the screen.';
@@ -1034,7 +1086,7 @@ async function playerJoin(code, name, emoji){
   if(taken) throw `Someone already joined as “${name}”. Add your last initial.`;
   if(!pid){ pid = uid(10); localStorage.setItem('vesp_pid_'+code, pid); }
   const existing = ps.docs.find(d=>d.id===pid);
-  if(existing) await F.updateDoc(playerRef(code,pid), {name, emoji:P.emoji, away:false});
+  if(existing){ name = existing.data().name || name; await F.updateDoc(playerRef(code,pid), {emoji:P.emoji, away:false}); }
   else await F.setDoc(playerRef(code,pid), {name, emoji:P.emoji, joined:Date.now(), away:false, awayCount:0, score:0});
   sfx('join');
   P.streak = +(localStorage.getItem('vesp_streak_'+code)||0);
@@ -1050,7 +1102,9 @@ async function playerJoin(code, name, emoji){
       if(R()?.status==='ended') return;
       P.joined=false; $('#app').innerHTML = joinView('You were removed from the session.'); return;
     }
-    P.mine = s.data(); updateTop();
+    P.mine = s.data();
+    if(P.mine.name && P.mine.name!==P.name){ P.name = P.mine.name; localStorage.setItem('vesp_last', JSON.stringify({code:P.code, name:P.name})); renderPlayer(true); }
+    updateTop();
   });
 }
 let wl=null;
@@ -1280,7 +1334,7 @@ function renderHost(){
       <span class="grow"></span>
       <label class="mini">Your name on screens</label>
       <input data-leader value="${esc(localStorage.getItem('vesp_leader')||'Oliver')}" style="width:140px;padding:7px 10px">
-    </header>` + (H.tab==='prep' ? hostPrep() : hostLive());
+    </header>` + (H.tab==='prep' ? hostPrep() + (H.pv ? previewModal() : '') : hostLive());
   if(H.tab==='live') requestAnimationFrame(()=>{ const on=document.querySelector('.ritem.on'); on && on.scrollIntoView({block:'nearest'}); });
 }
 function whoSelect(st, i){
@@ -1340,9 +1394,13 @@ function stepEditor(st, i){
   if(st.type==='partners') body = `<textarea data-f="q" data-i="${i}" rows="2">${esc(st.q)}</textarea>
     <p class="mini">Pairs everyone on the app at random (a group of 3 if it's an odd number). You can shuffle again live.</p>`;
   if(st.type==='board') body = `<p class="mini" style="margin:0">Shows the top 10. People who never left the app get a "Focused" badge.</p>`;
+  const extraF = `${['read','open'].includes(st.type)?`<input data-f="heading" data-i="${i}" value="${esc(st.heading||'')}" placeholder="Heading (optional)" style="margin-top:8px">`:''}
+    ${['mc','tf','gap','who'].includes(st.type)?`<input data-f="explain" data-i="${i}" value="${esc(st.explain||'')}" placeholder="Explanation shown after the answer (optional)" style="margin-top:8px">`:''}
+    ${st.type!=='board'?`<input data-f="note" data-i="${i}" value="${esc(st.note||'')}" placeholder="📝 Note for you only (shows on your live screen, not theirs)" style="margin-top:8px;font-size:14px">`:''}`;
+  body += extraF;
   return `<div class="step" data-step="${i}">
     <div class="sh"><span class="num">${i+1}</span><span class="tag ${T.cls}">${T.label}</span>${st.auto?'<span class="tag">Auto</span>':''}<span class="grow"></span>
-      <button class="ib" data-act="up" data-i="${i}" title="Move up">↑</button><button class="ib" data-act="down" data-i="${i}" title="Move down">↓</button><button class="ib" data-act="dup" data-i="${i}" title="Duplicate">⧉</button><button class="ib" data-act="del" data-i="${i}" title="Delete">✕</button></div>
+      <button class="ib" data-act="preview" data-id="${st.id}" title="Preview this step">👁</button><button class="ib" data-act="up" data-i="${i}" title="Move up">↑</button><button class="ib" data-act="down" data-i="${i}" title="Move down">↓</button><button class="ib" data-act="dup" data-i="${i}" title="Duplicate">⧉</button><button class="ib" data-act="del" data-i="${i}" title="Delete">✕</button></div>
     <div class="sb">${body}</div></div>
     <div class="ins"><select data-insert="${i+1}"><option value="">+ Add here</option>${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('')}</select></div>`;
 }
@@ -1362,9 +1420,10 @@ function hostPrep(){
     <label class="lbl">Devotional Text</label>
     <textarea data-pf="text" rows="8" placeholder="Paste the whole devotional thought here…" style="font-family:var(--serif)">${esc(p.text)}</textarea>
     <div class="row" style="margin-top:10px">
-      <button class="btn" data-act="break">Break Into Pieces</button>
-      <span class="mini grow">Pieces follow paragraphs, then sentences. About 30–45 seconds of reading each.</span>
+      ${looksLikeScript(p.text) ? `<button class="btn primary" data-act="buildScript">Build From Script</button><button class="btn" data-act="break">Break Into Pieces Instead</button><span class="mini grow">This looks like a ready-made script. Each ## section becomes a step, in your order.</span>`
+        : `<button class="btn" data-act="break">Break Into Pieces</button><span class="mini grow">Pieces follow paragraphs, then sentences. About 30–45 seconds of reading each. Have a full script? Paste it and a Build From Script button appears.</span>`}
     </div>
+    <details class="fmt"><summary>Script format</summary><pre>${esc(SCRIPT_HELP)}</pre></details>
     <div class="h2"><h2>Tonight's Games</h2><span class="mini grow">Pick what to play this time. The run order updates to match.</span><button class="btn small" data-act="surprise">Surprise Me</button></div>
     <div class="gpick">${GAME_PICKS.map(([k,l,e,d])=>`<button class="gchip ${G[k]?'on':''}" data-act="toggleGame" data-k="${k}"><span class="ge">${e}</span><span><b>${l}</b><span class="gd">${esc(d)}</span></span><span class="tick">${G[k]?'✓':''}</span></button>`).join('')}</div>
     <div class="row" style="margin-top:12px"><button class="btn primary" data-act="games" ${reads?'':'disabled'}>${p.steps.some(s=>s.auto)?'Rebuild Games':'Add Tonight\'s Games'}</button><span class="mini grow">${reads?'Games go between the readings. Steps marked Auto get replaced; your own steps stay put.':'Break the devotional into pieces first.'}</span></div>
@@ -1376,9 +1435,216 @@ function hostPrep(){
     <div class="row" style="margin-top:26px"><button class="btn small ghost danger" data-act="delPlan">Delete This Devotional</button></div>
   </main>
   <div class="footbar">${S.code && R()?.status==='live'
-      ? `<span class="mini grow">Session <b style="color:var(--amber)">${esc(S.code)}</b> is live.</span><button class="btn" data-act="pushSteps">Send Changes To Live Session</button><button class="btn primary" data-act="tab" data-t="live">Back To Live</button>`
-      : `<span class="mini grow">Saved automatically.</span><button class="btn primary big" data-act="startLive" ${p.steps.length?'':'disabled'}>Start Live Session</button>`}</div>
+      ? `<span class="mini grow">Session <b style="color:var(--amber)">${esc(S.code)}</b> is live.</span><button class="btn" data-act="preview">Preview</button><button class="btn" data-act="pushSteps">Send Changes To Live Session</button><button class="btn primary" data-act="tab" data-t="live">Back To Live</button>`
+      : `<span class="mini grow">Saved automatically.</span><button class="btn big" data-act="preview" ${p.steps.length?'':'disabled'}>Preview</button><button class="btn primary big" data-act="startLive" ${p.steps.length?'':'disabled'}>Start Live Session</button>`}</div>
   </div>`;
+}
+
+/* ------------------------------ script import ------------------------------ */
+function looksLikeScript(t){ return /^##\s*\S/m.test(String(t||'')) && (String(t).match(/^##\s/gm)||[]).length>=2; }
+const SCRIPT_MAP = [
+  [/prayer\s*partner/,'partners'], [/prayer\s*(wall|request)/,'prayer'], [/leader\s*board|scores?$/,'board'],
+  [/true\s*(or|\/|&)\s*false/,'tf'], [/fill|blank|gap/,'gap'], [/order\s*up|put.*order|^order/,'order'], [/who\s*said/,'who'],
+  [/crowd|match/,'crowd'], [/cloud/,'cloud'], [/poll|vote/,'poll'], [/quiz|multiple\s*choice|choice/,'mc'],
+  [/open|discussion|reflect|question|share|talk/,'open'], [/read|story|scripture|passage|devotional|lesson/,'read'],
+  [/title|welcome|intro|song|hymn|verse|slide|prayer|closing|benediction|note|announce/,'note'],
+];
+function scriptType(head){ const h=head.toLowerCase(); for(const [re,t] of SCRIPT_MAP) if(re.test(h)) return t; return 'read'; }
+const mdStrip = t => String(t).replace(/\*\*(.+?)\*\*/g,'$1').replace(/__(.+?)__/g,'$1').replace(/(^|[\s(])\*(?!\s)(.+?)\*(?=$|[\s).,!?;:])/g,'$1$2').replace(/`/g,'').replace(/^>\s?/,'').trim();
+const isBoldLine = t => /^\*\*[^*]+\*\*:?$/.test(t);
+const isItalicLine = t => /^\*[^*\s].*[^*\s]\*$|^_[^_\s].*[^_\s]_$/.test(t) && !t.startsWith('**');
+const STAGE_DIR = /^(allow|let|pause|give|ask|have|invite|encourage|wait|don'?t|do not|leader|note|take|play|show|read|lead|optional|if time|tip)\b|group|discuss/i;
+function parseScript(raw){
+  const lines = String(raw||'').replace(/\r/g,'').split('\n');
+  let title=''; const secs=[]; let cur=null;
+  for(const line of lines){
+    let m;
+    if(!secs.length && !title && (m=line.match(/^#\s+(.+)/))){ title=mdStrip(m[1]); continue; }
+    if((m=line.match(/^#{2,4}\s*(?:\d+\s*[.):-]?\s*)?(.+?)\s*#*\s*$/))){ cur={head:mdStrip(m[1]), lines:[]}; secs.push(cur); continue; }
+    if(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) continue;
+    if(cur) cur.lines.push(line);
+  }
+  const steps=[];
+  for(const sec of secs){
+    const type = scriptType(sec.head);
+    // entries in order: b(old) / p(aragraph) / li(st) / it(alic content) / note / kv
+    const E=[]; const info={}; let buf=[];
+    const flush=()=>{ if(buf.length){ E.push({k:'p', t:buf.join(' ')}); buf=[]; } };
+    for(const L of sec.lines){
+      const t=L.trim();
+      if(!t){ flush(); continue; }
+      const kv = mdStrip(t).match(/^(correct answer|correct|answer|time|timer|reader|reads|ref|reference|who answers)\s*:\s*(.*)$/i);
+      if(kv){ flush(); info[kv[1].toLowerCase()] = kv[2].trim(); continue; }
+      if(/^([-•+]|\*(?=\s)|\d+[.)])\s+/.test(t)){ flush(); E.push({k:'li', t:mdStrip(t.replace(/^([-•+*]|\d+[.)])\s+/,''))}); continue; }
+      if(isItalicLine(t)){ flush(); const x=mdStrip(t.slice(1,-1)); E.push({k: type!=='note' && STAGE_DIR.test(x) ? 'note' : 'it', t:x}); continue; }
+      if(isBoldLine(t)){ flush(); E.push({k:'b', t:mdStrip(t).replace(/:$/,'')}); continue; }
+      buf.push(t);
+    }
+    flush();
+    const notes = E.filter(e=>e.k==='note').map(e=>e.t).join(' ');
+    const content = E.filter(e=>e.k!=='note');
+    const unquote = x => x.replace(/^["“”']+|["“”']+$/g,'').trim();
+    const time = parseInt(info.time||info.timer)||null;
+    const ansTxt = (info['correct answer']||info.correct||info.answer||'').replace(/[.!]$/,'');
+    const matchOpt = (opts)=>{ const a=norm(ansTxt); if(!a) return 0; let i=opts.findIndex(o=>norm(o)===a); if(i<0) i=opts.findIndex(o=>norm(o).startsWith(a)||a.startsWith(norm(o))); if(i<0) i=opts.findIndex(o=>norm(o).includes(a)||a.includes(norm(o))); if(i<0 && /^[a-d]$/i.test(ansTxt.trim())) i='abcd'.indexOf(ansTxt.trim().toLowerCase()); return Math.max(0,i); };
+    const extra = {}; if(notes) extra.note = notes; if(time) extra.time = time;
+    const whoName = info.reader||info.reads||info['who answers'];
+    if(whoName) extra.who = /everyone|all/i.test(whoName) ? (type==='read'?'all':'all') : /^me$|leader/i.test(whoName) ? 'leader' : /random/i.test(whoName) ? 'random' : 'name:'+whoName;
+    const textOf = list => { let out=''; list.forEach((e,i)=>{ const sep = !i ? '' : (e.k==='li' && list[i-1].k==='li') ? '\n' : '\n\n'; out += sep + (e.k==='li' ? '• '+e.t : e.t); }); return out; };
+    if(type==='note'){ steps.push(mk('note',{text:[sec.head.match(/closing|prayer|song|hymn|verse/i) && !content.some(e=>e.k==='b') ? sec.head.replace(/\b\w/g,c=>c.toUpperCase()).replace(/\B\w+/g,w=>w.toLowerCase()) : null, ...content.map(e=>e.k==='li'?'• '+e.t:e.t)].filter(Boolean).join('\n'), ...extra})); continue; }
+    if(type==='read'){
+      let body = [...content]; let heading='';
+      if(body[0]?.k==='b' && wc(body[0].t)<=8 && body.length>1){ heading = body.shift().t; }
+      const di = body.findIndex(e=>e.k==='b' && /discussion|question\s*\d*$|talk about|think about|ask/i.test(e.t));
+      let open=null;
+      if(di>=0){ const qh = body[di].t; const rest = body.slice(di+1); body = body.slice(0,di); open = mk('open',{heading: qh.replace(/:$/,'').replace(/\b\w/g,c=>c.toUpperCase()).replace(/\B\w+/g,w=>w.toLowerCase()), q: rest.map(e=>e.t).join(' ')}); }
+      const r = mk('read',{text:textOf(body), ...(heading?{heading}:{}), ...(extra.who?{who:extra.who}:{})});
+      if(open){ if(notes) open.note=notes; steps.push(r, open); } else { if(notes) r.note=notes; steps.push(r); }
+      continue;
+    }
+    const bolds = content.filter(e=>e.k==='b'), ps = content.filter(e=>e.k==='p'||e.k==='it'), lis = content.filter(e=>e.k==='li').map(e=>e.t);
+    const firstQ = (bolds[0]||ps[0]||{}).t||'';
+    const others = content.filter(e=>(e.k==='p'||e.k==='it'||e.k==='b') && e.t!==firstQ && !/:$/.test(e.t)).map(e=>e.t).join(' ');
+    if(type==='mc'||type==='poll'||type==='who'){
+      const opts = lis.slice(0,4);
+      const st = mk(type, {q: type==='who' ? unquote(firstQ) : firstQ, options: opts.length>=2 ? opts : (type==='who'?mk('who').options:['','']), ...extra});
+      if(type!=='poll') st.correct = matchOpt(st.options);
+      if(type==='who' && (info.ref||info.reference)) st.ref = info.ref||info.reference;
+      if(others && type!=='poll') st.explain = others;
+      steps.push(st); continue;
+    }
+    if(type==='tf'){ steps.push(mk('tf',{q:firstQ, correct: !/^f/i.test(ansTxt.trim()), ...(others?{explain:others}:{}), ...extra})); continue; }
+    if(type==='gap'){
+      const gl = content.find(e=>/_{3,}/.test(e.t)); const q = unquote((gl||{t:firstQ}).t).replace(/_{3,}/,'____');
+      const exp = content.filter(e=>e!==gl && (e.k==='p'||e.k==='it') && !/:$/.test(e.t)).map(e=>e.t).join(' ');
+      steps.push(mk('gap',{q:'“'+q+'”', answer:ansTxt.trim(), ...(exp?{explain:exp}:{}), ...extra})); continue;
+    }
+    if(type==='order'){ steps.push(mk('order',{...(firstQ?{q:firstQ}:{}), items: lis.length?lis:['','',''], ...extra})); continue; }
+    if(type==='open'){
+      let heading=''; let rest=[...bolds, ...ps];
+      rest = content.filter(e=>e.k!=='li');
+      if(rest[0]?.k==='b' && wc(rest[0].t)<=5 && rest.length>1) heading = rest.shift().t;
+      steps.push(mk('open',{q: rest.map(e=>e.t).join(' ') || sec.head, ...(heading?{heading}:{}), ...extra})); continue;
+    }
+    if(type==='board'){ steps.push(mk('board',{})); continue; }
+    steps.push(mk(type,{q: content.filter(e=>e.k!=='li').map(e=>e.t).join(' ') || mk(type).q, ...extra}));
+  }
+  return {title, steps};
+}
+const SCRIPT_HELP = `# Title Of The Devotional
+
+## 1. TITLE SLIDE
+**Big title line**
+*Verse reference or subtitle*
+
+## 2. READING
+**Optional heading**
+Paragraphs to read out loud. Blank lines between paragraphs.
+**DISCUSSION QUESTION:** (optional, becomes its own question step)
+The question.
+*Allow the group to discuss.*   ← italic stage directions = notes only you see
+
+## 3. QUIZ
+**The question?**
+- Choice A
+- Choice B
+**Correct answer:** Choice B
+
+## 4. TRUE OR FALSE
+**The statement.**
+**Correct answer:** False
+Optional explanation shown after.
+
+## 5. FILL THE GAP
+"Sentence with a __________ in it."
+**Answer:** word
+
+## 6. OPEN ANSWER   (also: WORD CLOUD, POLL, MATCH THE CROWD,
+##                   WHO SAID IT, ORDER UP, PRAYER WALL,
+##                   PRAYER PARTNERS, LEADERBOARD)
+**Question?**`;
+
+/* ------------------------------ previews ------------------------------ */
+function phoneFrame(html, w=300){ const sc=(w-18)/390, h=Math.round(w*2.05); return `<div class="phone" style="width:${w}px;height:${h}px"><div class="phone-in" style="transform:scale(${sc});height:${Math.round((h-18)/sc)}px">${html}</div></div>`; }
+function screenFrame(html){ return `<div class="scr"><div class="scr-in">${html}</div></div>`; }
+// Render with a stand-in room + person, then put everything back. Effects (sound, confetti, buzz) stay off.
+function asPreview(room, persona, fn, code='ABCD'){
+  const saveRoom=S.room, saveCode=S.code, saveP={...P};
+  S.room=room; S.code=code;
+  Object.assign(P, {pid:persona.pid, name:persona.name, emoji:persona.emoji, mine:{score:persona.score||0}, ans:persona.ans||{}, seen:persona.seen||{}, buzzed:new Proxy({},{get:()=>1}), orderPick:{}, streak:persona.streak||0, streakLost:false, checkDone:{}});
+  try{ return fn(); } finally { S.room=saveRoom; S.code=saveCode; Object.keys(P).forEach(k=>delete P[k]); Object.assign(P, saveP); }
+}
+const DEMO_PEOPLE = [['d1','Maya R.','🦊',1850],['d2','Leo M.','🐸',2400],['d3','Ana P.','🦄',1200],['d4','Sam K.','🦖',900],['d5','Eli T.','🐧',650]];
+function demoResults(st){
+  if(['mc','who','poll'].includes(st.type)){ const n=st.options.length, c=Array(n).fill(0), ci=st.type==='poll'?0:st.correct; c[ci]=3; c[(ci+1)%n]+=1; if(n>2) c[(ci+2)%n]+=1; return {counts:c}; }
+  if(st.type==='tf') return {counts: st.correct?[4,1]:[1,4]};
+  if(st.type==='gap') return {ok:4, total:5};
+  if(st.type==='order') return {perfect:2, total:5};
+  if(st.type==='crowd') return {top:[{k:'grace',a:'grace',c:3,p:1000},{k:'love',a:'love',c:2,p:600},{k:'hope',a:'hope',c:1,p:0}], awarded:true};
+  if(st.type==='cloud') return {shown:true, words:{grace:5,love:4,shepherd:3,hope:3,found:2,carried:2,lost:1,home:1}};
+  if(st.type==='open') return {shown:true, list:[{t:'That God goes looking for the one.',n:st.anon?'':'Leo M.'},{t:'He carried the sheep instead of lecturing it.',n:st.anon?'':'Ana P.'},{t:'Nobody is invisible to God.',n:st.anon?'':'Sam K.'}]};
+  return {};
+}
+function demoMine(st){
+  if(['mc','who'].includes(st.type)) return {v:st.correct, ok:true, pts:870, streak:2, bonus:100};
+  if(st.type==='tf') return {v:st.correct?0:1, ok:true, pts:820};
+  if(st.type==='gap') return {v:st.answer, ok:true, pts:900};
+  if(st.type==='order') return {v:st.items.map((_,k)=>k), ok:true, right:st.items.length, pts:880};
+  if(st.type==='poll') return {v:0, pts:100};
+  if(st.type==='crowd') return {v:'grace'};
+  if(st.type==='open') return {v:'That God goes looking for the one.', pts:150};
+  if(st.type==='cloud') return {v:'grace', list:['grace'], pts:100};
+  return null;
+}
+function demoRoom(p, i, o){
+  const {steps, catchMap} = prepareSteps(p);
+  i = clamp(i, -1, steps.length-1);
+  const roster={}; DEMO_PEOPLE.forEach(([id,n,e,sc])=>roster[id]={n,e,s:sc,a:false,c:id==='d4'?1:0});
+  const assign={}; const others=['d2','d3','d4','d5']; let k=0;
+  steps.forEach((s,j)=>{
+    if(s.type==='read') assign[s.id] = j===i ? (o.asReader?'d1':'d2') : others[k++%4];
+    else if(QTYPES.includes(s.type)) assign[s.id] = s.who && s.who!=='all' ? (o.asReader?'d1':'d3') : 'all';
+  });
+  const st=steps[i]; const results={}, ans={};
+  const qlike = st && ['mc','tf','gap','order','who','crowd','poll','open','cloud'].includes(st.type);
+  if(qlike && o.reveal){ results[st.id]=demoResults(st); const m=demoMine(st); if(m) ans[st.id]=m; }
+  const room = {code:'ABCD', title:p.title||'', leader:localStorage.getItem('vesp_leader')||'Oliver', status:'live', steps, catch:catchMap, idx:i,
+    phase:(o.reveal && !['open','cloud'].includes(st?.type))?'reveal':'open', openedAt:Date.now(), assign, readDone:{}, results, roster, overlay:null, cnt:3,
+    teams:{on:!!gamesOf(p).teams}, teamOf:{d1:0,d2:1,d3:0,d4:1,d5:0}, pairs: st?.type==='partners' ? {[st.id]:[{m:['d1','d2']},{m:['d3','d4','d5']}]} : {}};
+  return {room, ans, steps, i, st, qlike};
+}
+function previewModal(){
+  const p=plan(); if(!p || !H.pv) return '';
+  const o=H.pv; const d=demoRoom(p, o.i, o); o.i=d.i;
+  const persona={pid:'d1', name:'Maya R.', emoji:'🦊', score:1850, ans:d.ans, streak:o.reveal?2:0};
+  const phone = asPreview(d.room, persona, ()=>topBar()+stage('player'));
+  const screen = asPreview(d.room, persona, ()=>stage('screen'));
+  const st=d.st, isRead=st?.type==='read';
+  return `<div class="pvm"><div class="pvm-top">
+      <b style="font-family:var(--fun);font-size:22px">Preview</b><span class="mini">${d.i<0?'Lobby':`Step ${d.i+1} of ${d.steps.length} · ${TYPES[st.type].label}`}</span><span class="grow"></span>
+      ${isRead?`<div class="seg"><button class="${!o.asReader?'on':''}" data-act="pvOpt" data-k="asReader" data-v="">As A Listener</button><button class="${o.asReader?'on':''}" data-act="pvOpt" data-k="asReader" data-v="1">As The Reader</button></div>`:''}
+      ${d.qlike?`<div class="seg"><button class="${!o.reveal?'on':''}" data-act="pvOpt" data-k="reveal" data-v="">Question</button><button class="${o.reveal?'on':''}" data-act="pvOpt" data-k="reveal" data-v="1">${['open','cloud'].includes(st.type)?'Answers Shown':'Answer Screen'}</button></div>`:''}
+      <button class="btn small" data-act="pvClose">Close</button></div>
+    <div class="pvm-body">
+      <div><div class="pvm-lab">Their Phones</div>${phoneFrame(phone, 300)}</div>
+      <div><div class="pvm-lab">Big Screen</div>${screenFrame(screen)}
+        <div class="row" style="margin-top:18px;justify-content:center"><button class="btn big" data-act="pvGo" data-d="-1" ${d.i<0?'disabled':''}>← Back</button><button class="btn primary big" data-act="pvGo" data-d="1" ${d.i>=d.steps.length-1?'disabled':''}>Next →</button></div>
+        ${st?`<p class="mini center" style="max-width:600px;margin:14px auto 0">${esc(TYPES[st.type].hint)}</p>`:''}
+        <p class="mini center" style="max-width:600px;margin:6px auto 0">Shown with sample people so you can see every screen. Arrow keys move, Esc closes.</p>
+      </div></div></div>`;
+}
+function livePhone(){
+  const r=R(); const ps=playersArr(); const st=curStep();
+  let pid = H.seeAs && H.players[H.seeAs] ? H.seeAs : null;
+  if(!pid && st?.type==='read' && H.players[r.assign?.[st.id]]) pid = r.assign[st.id];
+  if(!pid) pid = (onlinePlayers()[0]||ps[0])?.id;
+  const pl = pid ? H.players[pid] : null;
+  const ans={};
+  Object.values(H.answers).forEach(x=>{ if(x.pid===pid && x.step && x.step!=='rx' && !String(x.step).startsWith('chk')) ans[x.step] = {v:x.v, ok:x.ok, pts:x.pts, right:x.right, list:Array.isArray(x.v)?x.v:undefined}; });
+  const seen = st ? {[st.id+':'+(r.openedAt||0)]: r.openedAt||Date.now()} : {};
+  const persona = pl ? {pid, name:pl.name, emoji:pl.emoji||'🙂', score:pl.score||0, ans, seen} : {pid:'guest', name:'Guest', emoji:'🙂', score:0, ans:{}, seen};
+  const html = asPreview(r, persona, ()=>topBar()+stage('player'), S.code);
+  return `<div class="side"><div class="row" style="margin-bottom:8px;gap:6px;flex-wrap:nowrap"><span class="mini" style="white-space:nowrap">Phone of</span>${ps.length?`<select data-sel="seeAs" style="padding:5px 26px 5px 9px;font-size:13px">${ps.map(x=>`<option value="${x.id}" ${x.id===pid?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:'<span class="mini">a guest</span>'}</div>${phoneFrame(html, 236)}</div>`;
 }
 
 /* ------------------------------ host live ------------------------------ */
@@ -1591,6 +1857,7 @@ function hostLive(){
       <div class="row" style="margin-bottom:10px"><button class="btn small primary" data-act="shufflePairs">Shuffle Partners</button><span class="mini">Someone joined late? Shuffle to include them.</span></div>
       <div class="alist">${groups.map(g=>`<div class="aitem">${g.m.map(id=>esc((H.players[id]?.emoji||'')+' '+(H.players[id]?.name||'?'))).join(' &amp; ')}</div>`).join('') || '<span class="mini">No one on the app yet.</span>'}</div></div>`;
   }
+  if(st?.note) ctl = `<div class="leadnote"><b>Your note:</b> ${esc(st.note)}</div>` + ctl;
   const people = `<aside class="people">
     <div class="panel" style="margin-top:0"><h4>Keep Their Attention</h4><div class="tools">
       <button class="btn small" data-act="check">Attention Check</button>
@@ -1607,7 +1874,7 @@ function hostLive(){
     </div>
     <div class="panel"><h4>People · ${ps.length} joined${ps.some(p=>p.away)?` · <span style="color:var(--bad)">${ps.filter(p=>p.away).length} away</span>`:''}</h4>
       ${ps.map(p=>`<div class="prow"><span class="st-dot ${p.away?'away':''}" title="${p.away?'Left the app right now':'On the app'}"></span>${r.teams?.on?`<button class="ib" data-act="swapTeam" data-id="${p.id}" title="Switch team">${TEAMS[r.teamOf?.[p.id]]?.e||'·'}</button>`:''}<span>${esc(p.emoji||'🙂')}</span><span class="nm" title="${esc(p.name)}">${esc(p.name)}</span>${p.awayCount?`<span class="badge" title="Times they left the app">left ${p.awayCount}×</span>`:''}<span class="sc">${p.score||0}</span>
-        <button class="ib" data-act="spotOne" data-id="${p.id}" title="Spotlight">◎</button><button class="ib" data-act="kick" data-id="${p.id}" title="Remove">✕</button></div>`).join('') || '<p class="mini">No one yet. Share the code.</p>'}
+        <button class="ib" data-act="rename" data-id="${p.id}" title="Fix their name">✎</button><button class="ib" data-act="spotOne" data-id="${p.id}" title="Spotlight">◎</button><button class="ib" data-act="kick" data-id="${p.id}" title="Remove">✕</button></div>`).join('') || '<p class="mini">No one yet. Share the code.</p>'}
     </div>
     <div class="panel"><h4>Readers</h4>
       <div class="rassign">${r.steps.map((s,i)=>s.type!=='read'?'':`<span class="mini">Part ${readIndex(i)[0]}</span>${personSelect('assignRead', r.assign?.[s.id], true, s.id)}`).join('')}</div>
@@ -1618,7 +1885,7 @@ function hostLive(){
   return `<div class="live">${rail}<main class="lmain">
     <div class="joinbar"><div class="qr">${qrSvg(joinUrl(S.code),3)}</div><div class="grow"><div class="mini">Join at ${esc(JOIN_BASE.replace(/^https?:\/\//,''))}</div><div class="code">${esc(S.code)}</div></div>
       <div class="row" style="flex-direction:column;align-items:stretch;gap:6px"><a class="btn small" href="?screen=${esc(S.code)}" target="_blank">Open Big Screen</a><button class="btn small" data-act="copyLink">Copy Join Link</button><button class="btn small ghost danger" data-act="end">End Session</button></div></div>
-    <div class="preview">${stage('screen')}</div>
+    <div class="livepv"><div class="preview">${stage('screen')}</div>${livePhone()}</div>
     <div class="ctl"><button class="btn big" data-act="prev" ${r.idx<0?'disabled':''}>← Back</button><div class="mid">${r.idx<0?'Lobby':`Step ${r.idx+1} of ${r.steps.length} · ${TYPES[st.type].label}`}<br><span class="dim">Arrow keys work too</span></div>${r.idx>=r.steps.length-1 ? `<button class="btn primary big" data-act="end">Finish 🎉</button>` : `<button class="btn primary big" data-act="next">${r.idx<0?'Start':'Next'} →</button>`}</div>
     ${ctl}
   </main>${people}</div>`;
@@ -1635,6 +1902,10 @@ const ACT = {
   /* player */
   async readDone(){ const st=curStep(); confetti(60); sfx('good'); await F.updateDoc(roomRef(P.code), {['readDone.'+st.id]: true}); await F.updateDoc(playerRef(P.code,P.pid), {score:F.increment(200)}); },
   choose(b){ const st=curStep(); if(P.ans[st.id]) return; answer(st, +b.dataset.i); },
+  preview(b){ const p=plan(); let i=-1; if(b.dataset.id){ const {steps}=prepareSteps(p); i=Math.max(0, steps.findIndex(s=>s.id===b.dataset.id)); } H.pv={i, reveal:false, asReader:false}; renderHost(); },
+  pvGo(b){ H.pv.i += +b.dataset.d; H.pv.reveal=false; renderHost(); },
+  pvOpt(b){ H.pv[b.dataset.k] = !!b.dataset.v; renderHost(); },
+  pvClose(){ H.pv=null; renderHost(); },
   orderTap(b){ const st=curStep(); if(P.ans[st.id]) return; const i=+b.dataset.i; const pick=[...(P.orderPick[st.id]||[])]; const k=pick.indexOf(i); if(k>=0) pick.splice(k); else pick.push(i); P.orderPick[st.id]=pick; sfx('pop'); vibrate(15); renderPlayer(true); },
   orderSend(){ const st=curStep(); const pick=P.orderPick[st.id]||[]; if(P.ans[st.id] || pick.length!==st.items.length) return; answer(st, pick); },
   toggleGame(b){ const p=plan(); const G=gamesOf(p); p.games={...G, [b.dataset.k]: !G[b.dataset.k]}; if(p.steps.some(s=>s.auto) && b.dataset.k!=='teams') addGames(p, true); saveLib(); renderHost(); },
@@ -1672,6 +1943,15 @@ const ACT = {
   newPlan(){ newPlan(); renderHost(); },
   openPlan(b){ H.planId=b.dataset.id; renderHost(); },
   delPlan(){ if(!confirm('Delete this devotional?')) return; H.plans=H.plans.filter(p=>p.id!==H.planId); if(!H.plans.length) newPlan(); H.planId=H.plans[0].id; saveLib(); renderHost(); },
+  buildScript(){
+    const p=plan(); const {title, steps} = parseScript(p.text);
+    if(!steps.length) return toast('No ## sections found.');
+    if(p.steps.length && !confirm('Replace the current run order with the steps from your script?')) return;
+    p.steps = steps; if(title) p.title = title;
+    saveLib(); renderHost();
+    const counts = {}; steps.forEach(s=>counts[s.type]=(counts[s.type]||0)+1);
+    toast(`Built ${steps.length} steps from your script. A leaderboard is added at the end automatically.`, 4200);
+  },
   break(){
     const p=plan(); const sp = splitTitle(p.text); const pieces = breakIntoPieces(sp.body);
     if(!pieces.length) return toast('Paste the devotional text first.');
@@ -1714,6 +1994,11 @@ const ACT = {
   spotOne(b){ const msg = prompt(`What should ${H.players[b.dataset.id]?.name} share? (optional)`, ''); if(msg===null) return; setOverlay({kind:'spot', id:uid(5), pid:b.dataset.id, title:'Spotlight on…', prompt:msg}, 7000); },
   boardOv(){ const r=R(); upd({overlay: r.overlay?.kind==='board' ? null : {kind:'board', id:uid(5)}}); },
   penalty(b){ upd({penalty: b.checked}); },
+  async rename(b){
+    const pl=H.players[b.dataset.id]; const v=prompt(`Change ${pl?.name}'s name to:`, pl?.name||''); if(v===null) return;
+    const c=cleanName(v, true); if(c.err) return toast(c.err);
+    await F.updateDoc(playerRef(S.code, b.dataset.id), {name:c.name}); toast('Name updated on their phone too.');
+  },
   async kick(b){ const p=H.players[b.dataset.id]; if(!confirm(`Remove ${p?.name} from the session?`)) return; await F.deleteDoc(playerRef(S.code, b.dataset.id)); },
   autoReaders(){ autoAssignReaders(); },
   clearReaders(){ const r=R(); const up={}; r.steps.forEach((s,i)=>{ if(s.type==='read' && i>r.idx) up['assign.'+s.id]=F.deleteField(); }); upd(up); },
@@ -1738,6 +2023,7 @@ document.addEventListener('change', e=>{
     saveLib(); if(f==='mode') renderHost(); return;
   }
   if(t.dataset.sel){
+    if(t.dataset.sel==='seeAs'){ H.seeAs=t.value; renderHost(); return; }
     const st=curStep(); const v=t.value; const act=t.dataset.sel;
     if(act==='setReader') upd({['assign.'+st.id]: v || F.deleteField(), ['readDone.'+st.id]: false});
     if(act==='setWho') upd({['assign.'+st.id]: v});
@@ -1748,7 +2034,7 @@ document.addEventListener('input', e=>{
   const t=e.target;
   if(MODE!=='host') return;
   const p = plan(); if(!p) return;
-  if(t.dataset.pf){ p[t.dataset.pf]=t.value; saveLib(); return; }
+  if(t.dataset.pf){ const was = looksLikeScript(p[t.dataset.pf]); p[t.dataset.pf]=t.value; saveLib(); if(t.dataset.pf==='text' && looksLikeScript(t.value)!==was){ const pos=t.selectionStart; renderHost(); const ta=document.querySelector('[data-pf=text]'); if(ta){ ta.focus(); ta.setSelectionRange(pos,pos); } } return; }
   if(t.dataset.whoname!==undefined){ p.steps[+t.dataset.whoname].who='name:'+t.value; saveLib(); return; }
   if(t.dataset.opt!==undefined){ const st=p.steps[+t.dataset.opt]; st.options[+t.dataset.j]=t.value; delete st.auto; saveLib(); return; }
   if(t.dataset.item!==undefined){ const st=p.steps[+t.dataset.item]; st.items[+t.dataset.j]=t.value; delete st.auto; saveLib(); return; }
@@ -1759,7 +2045,7 @@ document.addEventListener('submit', async e=>{
   const f=e.target; const kind=f.dataset.form; if(!kind) return; e.preventDefault();
   const fd = new FormData(f);
   try{
-    if(kind==='join'){ const btn=f.querySelector('button.primary'); btn.disabled=true; btn.textContent='Joining…'; try{ await playerJoin(fd.get('code'), fd.get('name'), fd.get('emoji')); }catch(err){ btn.disabled=false; btn.textContent='Join'; $('#joinErr').textContent = typeof err==='string'?err:'Could not connect. Check your internet.'; console.error(err); } return; }
+    if(kind==='join'){ const btn=f.querySelector('button.primary'); btn.disabled=true; btn.textContent='Joining…'; try{ await playerJoin(fd.get('code'), fd.get('name'), fd.get('emoji')); }catch(err){ btn.disabled=false; btn.textContent='Join'; const je=$('#joinErr'); je.textContent = typeof err==='string'?err:'Could not connect. Check your internet.'; je.scrollIntoView({block:'center', behavior:'smooth'}); console.error(err); } return; }
     if(kind==='pin'){ try{ await hostUnlock(fd.get('pin')); }catch(err){ $('#pinErr').textContent = typeof err==='string'?err:'Could not unlock.'; console.error(err); } return; }
     const st = curStep(); if(!st) return;
     if(kind==='gap'){ const v=String(fd.get('g')||'').trim(); if(!v) return; await answer(st, v); }
@@ -1770,7 +2056,14 @@ document.addEventListener('submit', async e=>{
   }catch(err){ console.error(err); toast('Could not send. Check your internet.'); }
 });
 document.addEventListener('keydown', e=>{
-  if(MODE!=='host' || H.tab!=='live' || !R() || e.target.matches('input,textarea,select')) return;
+  const inField = e.target?.matches?.('input,textarea,select');
+  if(MODE==='host' && H.pv && !inField){
+    if(e.key==='Escape'){ H.pv=null; renderHost(); }
+    if(e.key==='ArrowRight'){ e.preventDefault(); H.pv.i++; H.pv.reveal=false; renderHost(); }
+    if(e.key==='ArrowLeft'){ e.preventDefault(); H.pv.i--; H.pv.reveal=false; renderHost(); }
+    return;
+  }
+  if(MODE!=='host' || H.tab!=='live' || !R() || inField) return;
   if(e.key==='ArrowRight' || e.key===' '){ e.preventDefault(); goTo(R().idx+1); }
   if(e.key==='ArrowLeft'){ e.preventDefault(); goTo(R().idx-1); }
 });
