@@ -1362,8 +1362,27 @@ function addGames(p, silent){
 }
 function readMinutes(p){ const w = p.steps.filter(s=>s.type==='read').reduce((a,s)=>a+wc(s.text),0); const q = p.steps.filter(s=>QTYPES.includes(s.type)).length; return Math.max(1, Math.round(w/130 + q*0.8 + 1)); }
 
+// Live updates (answers, joins) redraw the leader screen; keep every scrollable panel
+// where the leader left it so they can read responses without being yanked to the top.
+const SCROLLERS=['.rail','.people','.lmain','.preview','.alist','.pvm'];
 function renderHost(){
   if(!H.key){ hostGate(); return; }
+  const stepKey = H.tab+':'+(S.room?.idx ?? 'x');
+  const sameStep = H.lastStepKey === stepKey;
+  const saved=[]; SCROLLERS.forEach(sel=>document.querySelectorAll(sel).forEach((el,i)=>saved.push([sel,i,el.scrollTop,el.scrollLeft])));
+  const wy=window.scrollY;
+  _renderHost();
+  SCROLLERS.forEach(sel=>document.querySelectorAll(sel).forEach((el,i)=>{
+    const m=saved.find(x=>x[0]===sel&&x[1]===i); if(!m) return;
+    // on a new step, the main area and answer list start fresh at the top
+    if(!sameStep && (sel==='.lmain'||sel==='.alist')) return;
+    el.scrollTop=m[2]; el.scrollLeft=m[3];
+  }));
+  window.scrollTo(0,wy);
+  if(H.tab==='live' && !sameStep) requestAnimationFrame(()=>{ const on=document.querySelector('.ritem.on'); on && on.scrollIntoView({block:'nearest'}); });
+  H.lastStepKey = stepKey;
+}
+function _renderHost(){
   const live = !!S.code;
   $('#app').innerHTML = `<header class="htop">
       <span class="logo">Vespers</span>
@@ -1372,7 +1391,6 @@ function renderHost(){
       <label class="mini">Your name on screens</label>
       <input data-leader value="${esc(localStorage.getItem('vesp_leader')||'Oliver')}" style="width:140px;padding:7px 10px">
     </header>` + (H.tab==='prep' ? hostPrep() + (H.pv ? previewModal() : '') : hostLive());
-  if(H.tab==='live') requestAnimationFrame(()=>{ const on=document.querySelector('.ritem.on'); on && on.scrollIntoView({block:'nearest'}); });
 }
 function whoSelect(st, i){
   const opts = st.type==='read'
