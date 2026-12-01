@@ -300,6 +300,32 @@ body.screen .note-text{font-size:54px}
 .listen .ear{font-size:34px}
 .listen .ear-e{font-size:56px;animation:bob 1.6s ease-in-out infinite;display:block}
 
+.gpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.gchip{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:12px;background:var(--bg2);border:1px solid var(--line)}
+.gchip .ge{font-size:22px;line-height:1.1}
+.gchip b{display:block;font-size:15px}
+.gchip .gd{font-size:12.5px;color:var(--mute);display:block;line-height:1.3;margin-top:2px}
+.gchip .tick{margin-left:auto;width:22px;height:22px;border-radius:7px;border:1.5px solid var(--line2);display:grid;place-items:center;font-size:13px;font-weight:800;flex:none}
+.gchip.on{border-color:var(--amber);background:#ffb54714}
+.gchip.on .tick{background:var(--amber);border-color:var(--amber);color:var(--amberInk)}
+.olist{display:flex;flex-direction:column;gap:8px}
+.oitem{display:flex;gap:12px;align-items:center;text-align:left;padding:14px;border-radius:14px;background:var(--card);border:1px solid var(--line2);font-family:var(--serif);font-size:17px;line-height:1.35;width:100%;animation:tileIn .35s cubic-bezier(.2,1.4,.4,1) both}
+.oitem .onum{width:30px;height:30px;border-radius:50%;border:2px dashed var(--line2);display:grid;place-items:center;font-family:var(--fun);font-weight:800;flex:none}
+.oitem.picked{border-color:var(--amber);background:#ffb54718}
+.oitem.picked .onum,.oitem.done .onum{background:var(--amber);border:0;color:var(--amberInk)}
+.whoq{margin-top:0 !important;font-size:26px !important;line-height:1.35}
+.battle{margin:16px auto;max-width:560px;width:100%}
+.bt-row{display:flex;justify-content:space-between;font-weight:700;margin-bottom:6px;font-size:17px;gap:10px}
+.bt-bar{display:flex;height:16px;border-radius:9px;overflow:hidden;background:var(--line)}
+.bt-bar i{display:block;transition:width .6s}
+.partner{display:flex;align-items:center;justify-content:center;gap:18px;margin:26px 0;flex-wrap:wrap}
+.partner .pe{font-size:64px;animation:bob 2s ease-in-out infinite}
+.partner .pn{font-family:var(--fun);font-weight:800;font-size:26px}
+.partner .amp{font-size:28px;color:var(--mute)}
+.pairs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.pairc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center;font-weight:700}
+.pairc .e{font-size:30px}
+
 @media (max-width:980px){
   .live{grid-template-columns:1fr;height:auto}
   .rail{max-height:220px;border-right:0;border-bottom:1px solid var(--line)}
@@ -458,14 +484,18 @@ const TYPES = {
   mc:     {label:'Quiz',             cls:'game', hint:'Multiple choice with a right answer. Faster = more points.'},
   tf:     {label:'True Or False',    cls:'game', hint:'One statement. Fast points.'},
   gap:    {label:'Fill The Gap',     cls:'game', hint:'A sentence with a missing word they type in.'},
+  order:  {label:'Order Up',         cls:'game', hint:'Tap the lines into the right order.'},
+  who:    {label:'Who Said It?',     cls:'game', hint:'A famous Bible quote. Pick who said it.'},
+  crowd:  {label:'Match The Crowd',  cls:'game', hint:'Everyone types one answer. Points for matching the most people.'},
   poll:   {label:'Poll',             cls:'talk', hint:'Choices with no right answer. Shows the split.'},
   open:   {label:'Open Answer',      cls:'talk', hint:'Everyone writes an answer. You choose when to show them.'},
   cloud:  {label:'Word Cloud',       cls:'talk', hint:'One word each. Common words grow bigger.'},
   prayer: {label:'Prayer Wall',      cls:'talk', hint:'Private prayer requests. Only you see them.'},
+  partners:{label:'Prayer Partners', cls:'talk', hint:'Randomly pairs people up to pray for each other.'},
   board:  {label:'Leaderboard',      cls:'game', hint:'Show the scores.'},
 };
-const QTYPES = ['mc','tf','gap','poll','open','cloud','prayer'];
-const TIMED = ['mc','tf','gap'];
+const QTYPES = ['mc','tf','gap','order','who','crowd','poll','open','cloud','prayer'];
+const TIMED = ['mc','tf','gap','order','who'];
 function mk(type, extra={}){
   const base = {id:uid(7), type};
   if(type==='note') base.text = 'Welcome To Vespers';
@@ -477,12 +507,17 @@ function mk(type, extra={}){
   if(type==='open'){ base.q=''; base.anon=false; base.who='all'; }
   if(type==='cloud'){ base.q='Sum it up in one word.'; base.who='all'; }
   if(type==='prayer'){ base.q='Anything you want us to pray for?'; }
+  if(type==='order'){ base.q='Put these in the order we heard them.'; base.items=['','','']; base.time=45; base.who='all'; }
+  if(type==='who'){ Object.assign(base, whoQuestion(uid(5))); base.who='all'; }
+  if(type==='crowd'){ base.q=CROWD_QS[0]; base.who='all'; }
+  if(type==='partners'){ base.q='Find your partner. Share one thing to pray about, then pray for each other.'; }
   return {...base, ...extra};
 }
 function stepTitle(st){
   if(st.type==='read') return (st.text||'').slice(0,80);
   if(st.type==='note') return (st.text||'').split('\n')[0];
   if(st.type==='board') return 'Scores';
+  if(st.type==='who') return '“'+(st.q||'')+'”';
   return st.q || '';
 }
 
@@ -508,6 +543,81 @@ function autoGap(st, used){
   return mk('gap',{auto:true, q:quoteOf(blankOut(s,w)), answer:w.toLowerCase(), time:30});
 }
 
+function shortLine(s, max=16){ const w=String(s).trim().split(/\s+/); return w.length>max ? w.slice(0,max).join(' ')+'…' : w.join(' '); }
+function autoOrder(st){
+  const ss = splitSentences(String(st.text).replace(/\n/g,' ')).filter(x=>wc(x)>=4);
+  if(ss.length<3) return null;
+  const n = Math.min(4, ss.length); const start = Math.floor(rng(st.id+'or')()*(ss.length-n+1));
+  return mk('order',{auto:true, q:'Put these lines in the order we heard them.', items:ss.slice(start,start+n).map(x=>shortLine(x)), time:45});
+}
+function autoStory(reads){
+  if(reads.length<3) return null;
+  const n = Math.min(5, reads.length); const picks=[];
+  for(let k=0;k<n;k++) picks.push(reads[Math.round(k*(reads.length-1)/(n-1))]);
+  const items = [...new Set(picks)].map(r=>shortLine(splitSentences(String(r.text).replace(/\n/g,' '))[0]||r.text, 14));
+  return mk('order',{auto:true, q:'Put tonight\'s whole story back in order.', items, time:60});
+}
+const CROWD_QS = ['What\'s the most important word in that part?','Describe that part in one word.','One word for how God shows up in that part.','Which word from that part would you underline?','What\'s that part really about, in one word?'];
+// Well-known Bible quotes (NKJV wording) for Who Said It?
+const WHO_BANK = [
+  ['Here am I! Send me.','Isaiah','Isaiah 6:8'],
+  ['Am I my brother\'s keeper?','Cain','Genesis 4:9'],
+  ['As for me and my house, we will serve the Lord.','Joshua','Joshua 24:15'],
+  ['Wherever you go, I will go.','Ruth','Ruth 1:16'],
+  ['Speak, for Your servant hears.','Samuel','1 Samuel 3:10'],
+  ['If I perish, I perish!','Esther','Esther 4:16'],
+  ['The Lord gave, and the Lord has taken away; blessed be the name of the Lord.','Job','Job 1:21'],
+  ['My Lord and my God!','Thomas','John 20:28'],
+  ['What is truth?','Pilate','John 18:38'],
+  ['God will provide for Himself the lamb.','Abraham','Genesis 22:8'],
+  ['Behold! The Lamb of God who takes away the sin of the world!','John the Baptist','John 1:29'],
+  ['Let it be to me according to your word.','Mary','Luke 1:38'],
+  ['Whatever He says to you, do it.','Mary','John 2:5'],
+  ['I can do all things through Christ who strengthens me.','Paul','Philippians 4:13'],
+  ['You are the Christ, the Son of the living God.','Peter','Matthew 16:16'],
+  ['Lord, save me!','Peter','Matthew 14:30'],
+  ['Silver and gold I do not have, but what I do have I give you.','Peter','Acts 3:6'],
+  ['Who knows whether you have come to the kingdom for such a time as this?','Mordecai','Esther 4:14'],
+  ['The Lord is my shepherd; I shall not want.','David','Psalm 23:1'],
+  ['Father, forgive them, for they do not know what they do.','Jesus','Luke 23:34'],
+  ['I am the good shepherd.','Jesus','John 10:11'],
+  ['Lord, do not charge them with this sin.','Stephen','Acts 7:60'],
+  ['How can a man be born when he is old?','Nicodemus','John 3:4'],
+  ['Come, see a Man who told me all things that I ever did.','The Samaritan woman','John 4:29'],
+  ['Look, Lord, I give half of my goods to the poor.','Zacchaeus','Luke 19:8'],
+  ['Let My people go.','Moses','Exodus 5:1'],
+  ['How long will you falter between two opinions?','Elijah','1 Kings 18:21'],
+  ['I know that You are a gracious and merciful God.','Jonah','Jonah 4:2'],
+];
+const WHO_EXTRA = ['Noah','Martha','Daniel','Nehemiah','Gideon','Solomon','Lazarus','Jacob','Joseph','Sarah','Hannah','Deborah','Barnabas','Timothy'];
+function whoQuestion(seed, preferText='', avoid=new Set()){
+  const r = rng(seed);
+  const pool = WHO_BANK.filter(([q])=>!avoid.has(q));
+  const named = pool.filter(([,by])=>new RegExp('\\b'+by.split(' ').pop()+'\\b','i').test(preferText));
+  const src = named.length && r()<0.6 ? named : pool;
+  const [q,by,ref] = src[Math.floor(r()*src.length)]; avoid.add(q);
+  const names = [...new Set([...WHO_BANK.map(x=>x[1]), ...WHO_EXTRA])].filter(n=>n!==by);
+  const options = shuffle([by, ...shuffle(names, seed+'n').slice(0,3)], seed+'w');
+  return {q, options, correct:options.indexOf(by), ref, time:20};
+}
+const GAME_PICKS = [
+  ['mc','Quiz','🧠','Multiple choice on what was just read'],
+  ['tf','True Or False','⚖️','Was that sentence word for word?'],
+  ['gap','Fill The Gap','✏️','Type the missing word'],
+  ['listen','Word Catch','👂','Every other reading hides the text. Tap the word when you hear it'],
+  ['order','Order Up','🔢','Tap lines into the right order, plus a story-order finale'],
+  ['crowd','Match The Crowd','👥','Points for saying what most people say'],
+  ['cloud','Word Cloud','☁️','One word each, shown as a cloud'],
+  ['who','Who Said It?','🗣️','Bonus round of 3 famous Bible quotes'],
+  ['open','Reflection','💭','“What stood out to you tonight?”'],
+  ['prayer','Prayer Wall','🙏','Private prayer requests, only you see them'],
+  ['partners','Prayer Partners','🤝','Random pairs pray for each other'],
+  ['teams','Teams','⭐','Stars vs Waves. Average score per person wins'],
+];
+const DEFAULT_GAMES = {mc:true,tf:true,gap:true,listen:true,order:true,crowd:true,cloud:true,who:true,open:true,prayer:true,partners:false,teams:false};
+function gamesOf(p){ return {...DEFAULT_GAMES, ...(p?.games||{})}; }
+const TEAMS = [{n:'Stars',e:'⭐',c:'#ffc93c'},{n:'Waves',e:'🌊',c:'#2ec4b6'}];
+
 /* =========================================================================
    ROUTING
    ========================================================================= */
@@ -519,13 +629,22 @@ const S = { room:null, code:null };
    SHARED STAGE — what everyone sees for the current step
    role: 'player' (a phone), 'screen' (projector / host preview)
    ========================================================================= */
-const P = { emoji: localStorage.getItem('vesp_emoji') || AVATARS[Math.floor(Math.random()*AVATARS.length)], streak:0, streakLost:false, lastScore:null, rxAt:0, joined:false, code:null, pid:null, name:'', mine:null, ans:{}, seen:{}, buzzed:{}, lastKey:'', ovKey:'', focusSince:Date.now(), wasAway:false, checkDone:{} };
+const P = { emoji: localStorage.getItem('vesp_emoji') || AVATARS[Math.floor(Math.random()*AVATARS.length)], streak:0, streakLost:false, orderPick:{}, lastScore:null, rxAt:0, joined:false, code:null, pid:null, name:'', mine:null, ans:{}, seen:{}, buzzed:{}, lastKey:'', ovKey:'', focusSince:Date.now(), wasAway:false, checkDone:{} };
 
 const R = () => S.room;
 const leaderName = () => (R()?.leader || 'The leader');
 function nameOf(pid){ if(pid==='leader') return leaderName(); if(pid==='all') return 'Everyone'; return R()?.roster?.[pid]?.n || 'Someone'; }
 function rosterArr(){ return Object.entries(R()?.roster||{}).map(([id,v])=>({id, n:v.n, e:v.e||'🙂', s:v.s||0, a:!!v.a, c:v.c||0})).sort((a,b)=>b.s-a.s || a.n.localeCompare(b.n)); }
 function avOf(pid){ if(pid==='all') return '<span class="av">🙌</span>'; if(pid==='leader') return `<span class="av letter">${initial(leaderName())}</span>`; const e=R()?.roster?.[pid]?.e; return e ? `<span class="av">${esc(e)}</span>` : `<span class="av letter">${initial(nameOf(pid))}</span>`; }
+const teamsOn = () => !!R()?.teams?.on;
+function teamOfPid(pid){ const t = R()?.teamOf?.[pid]; return (t===0||t===1) ? t : null; }
+function teamScores(){ const t=[{s:0,n:0},{s:0,n:0}]; rosterArr().forEach(p=>{ const k=teamOfPid(p.id); if(k!=null){ t[k].s+=p.s; t[k].n++; } }); return t.map(x=>({avg:x.n?Math.round(x.s/x.n):0, n:x.n})); }
+function teamBattle(){
+  if(!teamsOn()) return '';
+  const [a,b] = teamScores(); const A=Math.max(0,a.avg), B=Math.max(0,b.avg); const pa = A+B ? Math.round(A/(A+B)*100) : 50;
+  return `<div class="battle"><div class="bt-row"><span>${TEAMS[0].e} ${TEAMS[0].n} <b style="color:${TEAMS[0].c}">${a.avg}</b></span><span><b style="color:${TEAMS[1].c}">${b.avg}</b> ${TEAMS[1].n} ${TEAMS[1].e}</span></div><div class="bt-bar"><i style="width:${pa}%;background:${TEAMS[0].c}"></i><i style="width:${100-pa}%;background:${TEAMS[1].c}"></i></div><div class="mini center" style="margin-top:4px">Average points per person</div></div>`;
+}
+function teamWinner(){ const [a,b]=teamScores(); if(a.avg===b.avg) return null; return a.avg>b.avg?TEAMS[0]:TEAMS[1]; }
 function myRank(){ const ros=rosterArr(); const i=ros.findIndex(p=>p.id===P.pid); return i<0?null:i+1; }
 function readIndex(i){ const steps=R().steps; let n=0, tot=0; steps.forEach((s,j)=>{ if(s.type==='read'){ tot++; if(j<=i) n++; } }); return [n,tot]; }
 function timeLeft(st){
@@ -541,7 +660,7 @@ function stage(role){
   if(r.status==='ended') return vEnd(role);
   if(r.idx<0 || !r.steps[r.idx]) return vLobby(role);
   const st = r.steps[r.idx];
-  const fn = {note:vNote, read:vRead, mc:vChoice, tf:vChoice, poll:vChoice, gap:vGap, open:vOpen, cloud:vOpen, prayer:vOpen, board:vBoard}[st.type];
+  const fn = {note:vNote, read:vRead, mc:vChoice, tf:vChoice, poll:vChoice, who:vChoice, gap:vGap, order:vOrder, crowd:vCrowd, open:vOpen, cloud:vOpen, prayer:vOpen, partners:vPartners, board:vBoard}[st.type];
   return `<div class="stage">${role==='player'?upNext():''}${fn(st, role)}</div>`;
 }
 function upNext(){
@@ -560,7 +679,8 @@ function vLobby(role){
       <div class="muted" style="font-size:22px">Join at <b style="color:var(--ink)">${esc(JOIN_BASE.replace(/^https?:\/\//,''))}</b> with code</div>
       <div class="code">${esc(S.code)}</div>
       <div class="qr">${qrSvg(joinUrl(S.code), 6)}</div>
-      <div class="chips">${ros.map(p=>`<span class="chip"><span class="e">${esc(p.e)}</span>${esc(p.n)}</span>`).join('') || '<span class="muted">Waiting for people to join…</span>'}</div>
+      <div class="chips">${ros.map(p=>`<span class="chip" ${chipStyle(p.id)}><span class="e">${esc(p.e)}</span>${esc(p.n)}</span>`).join('') || '<span class="muted">Waiting for people to join…</span>'}</div>
+      ${teamsOn()?`<p class="muted" style="font-size:18px">${TEAMS[0].e} ${TEAMS[0].n} vs ${TEAMS[1].n} ${TEAMS[1].e}</p>`:''}
       ${ros.length?`<p class="muted" style="font-size:20px;margin-top:22px">${ros.length} ${ros.length===1?'person':'people'} here</p>`:''}
     </div>`;
   const r=R(); const mineParts=[];
@@ -569,13 +689,15 @@ function vLobby(role){
     <div style="font-size:64px;line-height:1" class="brand"><span class="moon">${esc(P.emoji||'🙂')}</span></div>
     <div class="brand" style="font-size:36px;margin-top:8px">You're In!</div>
     <p class="muted" style="font-size:18px;margin-top:6px">${esc(r.title||'Tonight\'s devotional')}<br>Waiting for ${esc(leaderName())} to start<span class="wait-dots"></span></p>
+    ${teamsOn() && teamOfPid(P.pid)!=null ? `<div class="verdict wait" style="max-width:360px;margin:18px auto;border-color:${TEAMS[teamOfPid(P.pid)].c}"><div class="v1" style="font-size:28px">${TEAMS[teamOfPid(P.pid)].e} Team ${TEAMS[teamOfPid(P.pid)].n}</div>Every point you score helps your team.</div>`:''}
     ${mineParts.length?`<div class="upnext" style="margin:18px auto;max-width:360px">You're reading part ${mineParts.join(' and ')}.</div>`:''}
-    <div class="chips mt">${ros.map(p=>`<span class="chip" ${p.id===P.pid?'style="border-color:var(--amber)"':''}><span class="e">${esc(p.e)}</span>${esc(p.n)}</span>`).join('')}</div>
+    <div class="chips mt">${ros.map(p=>`<span class="chip" ${teamsOn()?chipStyle(p.id):p.id===P.pid?'style="border-color:var(--amber)"':''}><span class="e">${esc(p.e)}</span>${esc(p.n)}</span>`).join('')}</div>
     <div class="tipbox" style="text-align:left;max-width:380px;margin:26px auto 0">
       <b>Phone down, eyes up.</b> Points come from paying attention. If you leave this screen for another app, you lose 100 points and ${esc(leaderName())} can see it.
     </div>
   </div>`;
 }
+function chipStyle(pid){ const t=teamOfPid(pid); return teamsOn() && t!=null ? `style="border-color:${TEAMS[t].c}"` : ''; }
 function vNote(st){
   const [first, ...rest] = String(st.text||'').split('\n');
   return `<div class="note-text">${esc(first)}${rest.length?`<span class="sub">${fmt(rest.join('\n'))}</span>`:''}</div>`;
@@ -622,7 +744,8 @@ function vChoice(st, role){
   const opts = isTf ? ['True','False'] : (st.options||[]).filter(o=>String(o).trim()!=='');
   const letters = isTf ? ['T','F'] : ['A','B','C','D'];
   const correctIdx = isTf ? (st.correct?0:1) : st.correct;
-  const qHtml = qText(st.q);
+  const isWho = st.type==='who';
+  const qHtml = isWho ? `<span class="quote whoq">“${esc(st.q)}”</span>` : qText(st.q);
   const reveal = r.phase==='reveal';
   const mineAns = P.ans[st.id];
   let h = `<div class="eyebrow">${TYPES[st.type].label}</div>${hotBanner(st, role)}<div class="q">${qHtml}</div>`;
@@ -635,6 +758,7 @@ function vChoice(st, role){
       if(!isPoll) h += rankLine();
     }
     h += `<div class="bars">${opts.map((o,i)=>`<div class="bar ${!isPoll && i===correctIdx?'right':''}"><i style="width:${((counts[i]||0)/total)*100}%;background:var(--${letters[i]==='T'?'B':letters[i]==='F'?'A':letters[i]})"></i><span>${esc(o)}</span><b>${counts[i]||0}</b></div>`).join('')}</div>`;
+    if(isWho && st.ref) h += `<p class="center muted mt">${esc(opts[correctIdx])} · ${esc(st.ref)}</p>`;
     return h;
   }
   const left = timeLeft(st);
@@ -665,7 +789,9 @@ function badVerdict(st, a, line){
 function rankLine(){
   const rk = myRank(); if(!rk) return '';
   const tot = rosterArr().length;
-  return `<div class="rankline">You're <b>#${rk}</b> of ${tot}${rk===1?' 👑':rk<=3?' 🏅':''}</div>`;
+  const t = teamOfPid(P.pid); let team='';
+  if(teamsOn() && t!=null){ const sc=teamScores(); team = `<div class="rankline" style="margin-top:-8px">${TEAMS[0].e} ${sc[0].avg} vs ${sc[1].avg} ${TEAMS[1].e} · ${sc[t].avg>=sc[1-t].avg?'Your team is ahead!':'Your team needs you!'}</div>`; }
+  return `<div class="rankline">You're <b>#${rk}</b> of ${tot}${rk===1?' 👑':rk<=3?' 🏅':''}</div>${team}`;
 }
 function qText(q){
   const lines = String(q||'').split('\n'); const first = lines.shift();
@@ -721,6 +847,66 @@ function vOpen(st, role){
   }
   return h;
 }
+function orderView(st){
+  let arr = shuffle((st.items||[]).map((t,i)=>({t,i})), st.id+'ord');
+  if(arr.length>1 && arr.every((o,k)=>o.i===k)) arr.reverse();
+  return arr;
+}
+function vOrder(st, role){
+  const r=R(); const mineAns=P.ans[st.id]; const n=(st.items||[]).length;
+  let h = `<div class="eyebrow">Order Up</div>${hotBanner(st, role)}<div class="q">${esc(st.q)}</div>`;
+  if(r.phase==='reveal'){
+    const res=r.results?.[st.id]||{};
+    if(role==='player' && canAnswer(st, role)) h += (mineAns?.ok ? goodVerdict(st, mineAns) : badVerdict(st, mineAns, mineAns?`${mineAns.right} of ${n} in the right spot${mineAns.pts?` · +${mineAns.pts}`:''}.`:'')) + rankLine();
+    h += `<div class="olist">${st.items.map((t,i)=>`<div class="oitem done"><span class="onum">${i+1}</span><span>${esc(t)}</span></div>`).join('')}</div>${res.total?`<p class="center muted">${res.perfect||0} of ${res.total} got it perfect</p>`:''}`;
+    return h;
+  }
+  const left=timeLeft(st); const expired=left!=null && left<=0; const items=orderView(st);
+  if(canAnswer(st, role) && !mineAns && !expired){
+    const pick = P.orderPick[st.id] || [];
+    h += timerBar(st) + `<p class="muted" style="margin-top:-8px">Tap them in order, first to last. Tap again to undo.</p>
+      <div class="olist">${items.map(o=>{ const k=pick.indexOf(o.i); return `<button class="oitem ${k>=0?'picked':''}" data-act="orderTap" data-i="${o.i}"><span class="onum">${k>=0?k+1:''}</span><span>${esc(o.t)}</span></button>`; }).join('')}</div>
+      <button class="btn primary big wide mt" data-act="orderSend" ${pick.length===n?'':'disabled'}>${pick.length===n?'Lock It In':`Pick ${n-pick.length} more`}</button>`;
+  } else if(mineAns) h += `<div class="verdict wait"><div class="v1">Locked In</div>Waiting for the others<span class="wait-dots"></span></div>`;
+  else if(canAnswer(st, role) && expired) h += `<div class="verdict bad"><div class="v1">Time's Up</div></div>`;
+  else { h += timerBar(st) + `<div class="olist">${items.map(o=>`<div class="oitem"><span class="onum"></span><span>${esc(o.t)}</span></div>`).join('')}</div>`; if(role==='screen' && r.cnt!=null) h += `<p class="center muted mt" style="font-size:18px">${r.cnt} answered</p>`; }
+  return h;
+}
+const crowdKey = v => norm(v).replace(/(es|s)$/,'');
+function vCrowd(st, role){
+  const r=R(); const mineAns=P.ans[st.id]; const res=r.results?.[st.id];
+  let h = `<div class="eyebrow">Match The Crowd</div>${hotBanner(st, role)}<div class="q">${esc(st.q)}</div>`;
+  if(r.phase==='reveal' && res){
+    const top = res.top||[]; const max = Math.max(1, ...top.map(t=>t.c));
+    if(role==='player' && mineAns){
+      const mine = top.find(t=>t.k===crowdKey(mineAns.v)); const pts = mine?.p||0; const others = (mine?.c||1)-1;
+      if(!P.buzzed['v'+st.id]){ P.buzzed['v'+st.id]=1; setTimeout(()=>{ if(pts){ confetti(); sfx('good'); } else sfx('bad'); },60); }
+      h += pts ? `<div class="verdict good"><div class="v1">${others} ${others===1?'Person':'People'} Matched You!</div>+${pts} points</div>` : `<div class="verdict bad"><div class="v1">One Of A Kind</div>Nobody else said “${esc(mineAns.v)}”.</div>`;
+      h += rankLine();
+    }
+    h += `<div class="bars">${top.slice(0,6).map((t,i)=>`<div class="bar ${i===0?'right':''}"><i style="width:${t.c/max*100}%;background:var(--${'ABCD'[i%4]})"></i><span>${esc(t.a)}</span><b>${t.c}${t.p?` · +${t.p}`:''}</b></div>`).join('') || '<p class="muted">No answers.</p>'}</div>`;
+    return h;
+  }
+  if(canAnswer(st, role) && !mineAns){
+    h += `<p class="muted" style="margin-top:-8px">Don't be original. Guess what most people will say.</p><form data-form="crowd" class="row"><input name="c" class="grow" maxlength="30" autocomplete="off" placeholder="Your answer" style="font-size:20px;padding:14px"><button class="btn primary big">Send</button></form>`;
+  } else if(mineAns) h += `<div class="verdict wait"><div class="v1">Locked In</div>“${esc(mineAns.v)}”. Let's see who matches<span class="wait-dots"></span></div>`;
+  else if(role==='screen') h += `<p class="center muted" style="font-size:20px">${r.cnt||0} answers in<span class="wait-dots"></span></p><p class="center dim">Top answer 1000 · 2nd 600 · 3rd 300</p>`;
+  return h;
+}
+function vPartners(st, role){
+  const groups = R().pairs?.[st.id] || [];
+  const tag = id => ({e: R().roster?.[id]?.e || '🙂', n: nameOf(id)});
+  let h = `<div class="eyebrow">Prayer Partners</div>`;
+  if(role==='player'){
+    const g = groups.find(g=>g.m.includes(P.pid));
+    if(!g) return h + `<div class="verdict wait"><div class="v1">Hang Tight</div>${esc(leaderName())} will pair you up in a moment.</div>`;
+    if(!P.buzzed['pp'+st.id+g.m.join()]){ P.buzzed['pp'+st.id+g.m.join()]=1; setTimeout(()=>{ sfx('join'); confetti(30); vibrate([150,80,150]); },60); }
+    return h + `<div class="center"><div class="brand" style="font-size:30px">Your Prayer ${g.m.length>2?'Group':'Partner'}</div>
+      <div class="partner">${g.m.filter(x=>x!==P.pid).map(id=>{ const t=tag(id); return `<div><div class="pe">${esc(t.e)}</div><div class="pn">${esc(t.n)}</div></div>`; }).join('<div class="amp">&</div>')}</div>
+      <p style="font-size:19px">${esc(st.q)}</p></div>`;
+  }
+  return h + `<div class="q">${esc(st.q)}</div><div class="pairs">${groups.map(g=>`<div class="pairc"><div class="e">${g.m.map(id=>esc(tag(id).e)).join(' ')}</div>${g.m.map(id=>esc(tag(id).n)).join(' & ')}</div>`).join('') || '<p class="muted">Pairing up…</p>'}</div>`;
+}
 function cloudHtml(words){
   const arr = Object.entries(words).sort((a,b)=>b[1]-a[1]).slice(0,40);
   if(!arr.length) return '<p class="muted center">No words yet.</p>';
@@ -729,7 +915,7 @@ function cloudHtml(words){
 }
 function boardHtml(limit=10){
   const ros = rosterArr();
-  return `<div class="board">${ros.slice(0,limit).map((p,i)=>`<div class="brow ${i<3?'top':''} ${p.id===P.pid?'me':''}"><span class="rk">${i===0?'👑':i+1}</span><span style="font-size:22px">${esc(p.e)}</span><span class="nm">${esc(p.n)}${p.c===0?' <span class="badge ok" title="Never left the app">Focused</span>':''}</span><span class="sc">${p.s}</span></div>`).join('') || '<p class="muted">No one yet.</p>'}</div>
+  return `<div class="board">${ros.slice(0,limit).map((p,i)=>`<div class="brow ${i<3?'top':''} ${p.id===P.pid?'me':''}"><span class="rk">${i===0?'👑':i+1}</span><span style="font-size:22px">${esc(p.e)}</span><span class="nm">${esc(p.n)}${teamsOn()&&teamOfPid(p.id)!=null?' '+TEAMS[teamOfPid(p.id)].e:''}${p.c===0?' <span class="badge ok" title="Never left the app">Focused</span>':''}</span><span class="sc">${p.s}</span></div>`).join('') || '<p class="muted">No one yet.</p>'}</div>
     ${MODE==='player' && P.pid && ros.findIndex(p=>p.id===P.pid)>=limit ? `<p class="center mt muted">You're #${ros.findIndex(p=>p.id===P.pid)+1}</p>`:''}`;
 }
 function podiumHtml(){
@@ -741,6 +927,7 @@ function vBoard(st, role){
   if(!P.buzzed['b'+st.id]){ P.buzzed['b'+st.id]=1; setTimeout(()=>{ confetti(st.final?120:50); sfx('turn'); if(role==='player' && rk && rk<=3) vibrate([200,80,200]); },150); }
   return `<div class="center"><div class="brand" style="font-size:34px">${st.final?'Tonight\'s Champions':'Leaderboard'}</div>
     ${role==='player' && rk ? `<p class="muted" style="font-size:18px;margin:6px 0 0">You're <b style="color:var(--ink)">#${rk}</b> of ${ros.length}${rk===1?' 👑':rk<=3?' 🏅':''}</p>`:''}</div>
+    ${teamBattle()}
     ${podiumHtml()}
     ${ros.length>3?`<div class="mt">${boardHtml(12)}</div>`:''}`;
 }
@@ -750,6 +937,7 @@ function vEnd(role){
   return `<div class="stage center" style="padding-top:6vh">
     <div class="brand" style="font-size:38px">Thanks For Coming 🌙</div>
     <p class="muted" style="font-size:18px">${esc(R().title||'')}</p>
+    ${teamsOn() ? `<div class="brand" style="font-size:28px;margin-top:14px">${teamWinner()?`${teamWinner().e} ${teamWinner().n} Win!`:'It\'s A Tie!'}</div>${teamBattle()}`:''}
     ${podiumHtml()}
     ${role==='player' && me>=0 ? `<div class="verdict wait" style="max-width:360px;margin:20px auto"><div class="v1">#${me+1}</div>${ros[me].s} points${ros[me].c===0?'<br><span class="extra">🎯 Never left the app</span>':''}</div>`:''}
     <div style="text-align:left;max-width:520px;margin:20px auto 0">${boardHtml(8)}</div>
@@ -760,7 +948,7 @@ function vEnd(role){
 function overlay(role){
   const o = R()?.overlay; if(!o || R().status==='ended') return '';
   if(o.kind==='eyes') return `<div class="ov eyes"><div class="big-e">👀</div><h2>Eyes Up</h2><p>${esc(o.msg || 'Look up here for a moment.')}</p></div>`;
-  if(o.kind==='board') return `<div class="ov" style="justify-content:flex-start;padding-top:8vh"><h2>Scores</h2><div style="width:100%;max-width:520px;text-align:left;margin-top:14px">${boardHtml()}</div></div>`;
+  if(o.kind==='board') return `<div class="ov" style="justify-content:flex-start;padding-top:8vh"><h2>Scores</h2>${teamBattle()}<div style="width:100%;max-width:520px;text-align:left;margin-top:14px">${boardHtml()}</div></div>`;
   if(o.kind==='spot'){
     const elapsed = Date.now() - (P.seen['spot'+o.id] ||= Date.now());
     const spinning = elapsed < 2400;
@@ -868,7 +1056,7 @@ async function playerJoin(code, name, emoji){
 let wl=null;
 async function wakeLock(){ try{ if('wakeLock' in navigator && !document.hidden) wl = await navigator.wakeLock.request('screen'); }catch(e){} }
 function saveAns(){ localStorage.setItem('vesp_ans_'+P.code, JSON.stringify(P.ans)); }
-function topBar(){ return `<header class="ptop"><span class="me-e">${esc(P.emoji)}</span><span class="pname">${esc(P.name)}</span>${P.streak>=2?`<span class="pill streak">🔥 ${P.streak}</span>`:''}<span class="pill f" title="Time since you last left the app">🎯 <span id="focusT">0:00</span></span><span class="pill score" id="myScore">${P.mine?.score||0}</span><button class="mute" data-act="mute" title="Sound">${muted()?'🔇':'🔊'}</button></header>`; }
+function topBar(){ return `<header class="ptop"><span class="me-e">${esc(P.emoji)}</span><span class="pname">${esc(P.name)}</span>${teamsOn() && teamOfPid(P.pid)!=null ? `<span class="pill" style="border-color:${TEAMS[teamOfPid(P.pid)].c}">${TEAMS[teamOfPid(P.pid)].e}</span>`:''}${P.streak>=2?`<span class="pill streak">🔥 ${P.streak}</span>`:''}<span class="pill f" title="Time since you last left the app">🎯 <span id="focusT">0:00</span></span><span class="pill score" id="myScore">${P.mine?.score||0}</span><button class="mute" data-act="mute" title="Sound">${muted()?'🔇':'🔊'}</button></header>`; }
 function updateTop(){
   const el=$('#myScore'); const s = P.mine?.score||0;
   if(el){ el.textContent = s; if(P.lastScore!=null && s!==P.lastScore){ el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); floatPts(s-P.lastScore); } }
@@ -892,7 +1080,7 @@ function playerKey(){
   const r=R(); if(!r) return 'none';
   const st = r.steps?.[r.idx];
   const sid = st?.id||'';
-  return JSON.stringify([r.status, r.idx, r.phase, r.openedAt, sid && r.assign?.[sid], sid && r.readDone?.[sid], sid && r.results?.[sid], sid && P.ans[sid], r.phase==='reveal' ? myRank() : 0, r.idx<0 || st?.type==='board' || r.status==='ended' ? r.roster : null, r.idx<0 ? r.assign : (r.steps?.slice(r.idx+1).find(s=>s.type==='read')?.id && r.assign?.[r.steps.slice(r.idx+1).find(s=>s.type==='read').id]), r.title]);
+  return JSON.stringify([r.status, r.idx, r.phase, r.openedAt, sid && r.assign?.[sid], sid && r.readDone?.[sid], sid && r.results?.[sid], sid && P.ans[sid], r.phase==='reveal' ? myRank() : 0, sid && r.pairs?.[sid], teamsOn() ? [r.teamOf?.[P.pid], (r.idx<0 || st?.type==='board' || r.status==='ended' || r.phase==='reveal') ? r.teamOf : 0] : 0, r.idx<0 || st?.type==='board' || r.status==='ended' ? r.roster : null, r.idx<0 ? r.assign : (r.steps?.slice(r.idx+1).find(s=>s.type==='read')?.id && r.assign?.[r.steps.slice(r.idx+1).find(s=>s.type==='read').id]), r.title]);
 }
 function renderPlayer(force){
   if(!P.joined) return;
@@ -913,6 +1101,8 @@ async function answer(st, v, extra={}){
   if(st.type==='mc'){ ok = v===st.correct; pts = ok ? 500+Math.round(500*speed) : 0; }
   if(st.type==='tf'){ ok = (v===0)===!!st.correct; pts = ok ? 500+Math.round(500*speed) : 0; }
   if(st.type==='gap'){ ok = closeEnough(v, st.answer); pts = ok ? 600+Math.round(400*speed) : 0; }
+  if(st.type==='who'){ ok = v===st.correct; pts = ok ? 500+Math.round(500*speed) : 0; }
+  if(st.type==='order'){ const right = v.filter((x,i)=>x===i).length; ok = right===st.items.length; pts = ok ? 600+Math.round(400*speed) : right*100; extra.right = right; }
   if(st.type==='poll') pts = 100;
   if(st.type==='open') pts = P.ans[st.id] ? 0 : 150;
   if(st.type==='cloud') pts = (P.ans[st.id]?.list?.length) ? 0 : 100;
@@ -924,7 +1114,7 @@ async function answer(st, v, extra={}){
     if(ok && streak>=2){ bonus = Math.min(300, (streak-1)*100); pts += bonus; }
     localStorage.setItem('vesp_streak_'+P.code, P.streak);
   }
-  if(['mc','tf','poll'].includes(st.type) || st.type==='gap') sfx('tap');
+  if(['mc','tf','poll','gap','who','order','crowd'].includes(st.type)) sfx('tap');
   const rec = {v, ok, pts, bonus, streak, ...extra};
   if(st.type==='cloud') rec.list = [...(P.ans[st.id]?.list||[]), v];
   P.ans[st.id] = rec; saveAns();
@@ -972,7 +1162,7 @@ async function startScreen(){
 /* =========================================================================
    HOST — prepare + run live
    ========================================================================= */
-const H = { key:null, plans:[], planId:null, tab:'prep', players:{}, answers:{}, unsub:[], autoRevealed:{}, showLive:null, cursor:{} };
+const H = { awarded:{}, key:null, plans:[], planId:null, tab:'prep', players:{}, answers:{}, unsub:[], autoRevealed:{}, showLive:null, cursor:{} };
 const plan = () => H.plans.find(p=>p.id===H.planId);
 function hostGate(){
   const known = localStorage.getItem('vesp_hostkey');
@@ -1038,30 +1228,44 @@ So tonight, two questions. Where are you wandering? And who in your life might b
 }
 function newPlan(){ const p={id:uid(6), title:'', text:'', steps:[], updated:Date.now()}; H.plans.unshift(p); H.planId=p.id; saveLib(); }
 
+function makeGame(kind, s, used, allWords){
+  if(kind==='mc') return autoMc(s, used, allWords);
+  if(kind==='tf') return autoTf(s, used);
+  if(kind==='gap') return autoGap(s, used);
+  if(kind==='order') return autoOrder(s);
+  if(kind==='crowd') return mk('crowd',{auto:true, q:CROWD_QS[hash(s.id)%CROWD_QS.length]});
+  if(kind==='cloud') return mk('cloud',{auto:true, q:'One word that stuck with you from that part?'});
+  return null;
+}
 function addGames(p, silent){
+  const G = gamesOf(p);
   const base = p.steps.filter(s=>!s.auto);
-  const allWords = goodWords(base.filter(s=>s.type==='read').map(s=>s.text).join(' '));
-  const used = new Set();
-  const out=[]; let k=0;
-  if(!base.some(s=>s.type==='note')) out.push(mk('note',{auto:true, text:(p.title||'Welcome To Vespers')+'\nFind a seat, phones on this screen.'}));
+  base.forEach(s=>{ if(s.type==='read' && s.autoListen){ s.mode='follow'; delete s.autoListen; } });
   const reads = base.filter(s=>s.type==='read');
+  const allText = reads.map(s=>s.text).join(' ');
+  const allWords = goodWords(allText);
+  const used = new Set(); const out=[];
+  if(!base.some(s=>s.type==='note')) out.push(mk('note',{auto:true, text:(p.title||'Welcome To Vespers')+'\nFind a seat, phones on this screen.'}));
+  const pool = ['mc','tf','gap','order','crowd','cloud'].filter(k=>G[k]);
+  let k=0, rn=0;
   base.forEach((s,i)=>{
     out.push(s);
     if(s.type!=='read') return;
-    const isLast = s===reads[reads.length-1];
+    if(G.listen && s.mode!=='listen' && (rn % 2===1)){ s.mode='listen'; s.autoListen=true; }
+    rn++;
     if(base[i+1] && base[i+1].type!=='read') return;
-    const pat = k++ % 4;
-    let g=null;
-    if(pat===0) g = autoMc(s, used, allWords);
-    else if(pat===1){ s.mode='listen'; g = autoTf(s, used); }
-    else if(pat===2) g = autoGap(s, used);
-    else g = mk('cloud',{auto:true, q:'One word that stuck with you from that part?'});
-    if(g) out.push(g);
-    if(isLast) return;
+    for(let t=0;t<pool.length;t++){ const g = makeGame(pool[(k+t)%pool.length], s, used, allWords); if(g){ out.push(g); k=k+t+1; break; } }
   });
-  out.push(mk('open',{auto:true, q:'What stood out to you tonight?'}));
-  out.push(mk('prayer',{auto:true}));
-  out.push(mk('board',{auto:true, final:true}));
+  const has = t => base.some(s=>s.type===t);
+  if(G.order && reads.length>=3){ const st = autoStory(reads); if(st) out.push(st); }
+  if(G.who && !has('who')){
+    out.push(mk('note',{auto:true, text:'Bonus Round: Who Said It?\nFamous words from the Bible. Fast fingers win.'}));
+    const avoid = new Set(); for(let n=0;n<3;n++) out.push(mk('who',{auto:true, ...whoQuestion(p.id+'w'+n+(p.whoSeed||''), allText, avoid)}));
+  }
+  if(G.open && !has('open')) out.push(mk('open',{auto:true, q:'What stood out to you tonight?'}));
+  if(G.prayer && !has('prayer')) out.push(mk('prayer',{auto:true}));
+  if(G.partners && !has('partners')) out.push(mk('partners',{auto:true}));
+  if(!has('board')) out.push(mk('board',{auto:true, final:true}));
   p.steps = out;
   if(!silent) toast('Games added. Edit or delete anything marked Auto.');
 }
@@ -1113,6 +1317,28 @@ function stepEditor(st, i){
   if(st.type==='open') body = `<textarea data-f="q" data-i="${i}" rows="2" placeholder="Your question">${esc(st.q)}</textarea>
     <div class="grid2" style="margin-top:10px"><div><label class="lbl" style="margin-top:0">Who Answers</label>${whoSelect(st,i)}</div><label class="check" style="margin-top:22px"><input type="checkbox" data-f="anon" data-i="${i}" ${st.anon?'checked':''}> Hide names when shown on screen</label></div>`;
   if(st.type==='cloud' || st.type==='prayer') body = `<input data-f="q" data-i="${i}" value="${esc(st.q)}" placeholder="Prompt">`;
+  if(st.type==='who'){
+    const opts = st.options || [];
+    body = `<textarea data-f="q" data-i="${i}" rows="2" placeholder="The quote">${esc(st.q)}</textarea>
+      <div class="row" style="margin-top:8px"><input data-f="ref" data-i="${i}" value="${esc(st.ref||'')}" placeholder="Where it's from, e.g. John 20:28" style="flex:1;width:auto"><button class="btn small" data-act="whoBank" data-i="${i}">New Quote From The Bank</button></div>
+      <label class="lbl">Who Said It · tick the right one</label>
+      ${opts.map((o,j)=>`<div class="optrow"><span class="sw" style="background:var(--${'ABCD'[j]})"></span><input type="radio" name="c${st.id}" data-correct="${i}" value="${j}" ${st.correct===j?'checked':''}><input data-opt="${i}" data-j="${j}" value="${esc(o)}" placeholder="Name ${'ABCD'[j]}">${opts.length>2?`<button class="ib" data-act="delopt" data-i="${i}" data-j="${j}" title="Remove">✕</button>`:''}</div>`).join('')}
+      ${opts.length<4?`<button class="btn small" data-act="addopt" data-i="${i}">Add Name</button>`:''}
+      <div class="grid2" style="margin-top:12px"><div><label class="lbl" style="margin-top:0">Time</label>${timeSel(st,i)}</div><div><label class="lbl" style="margin-top:0">Who Answers</label>${whoSelect(st,i)}</div></div>`;
+  }
+  if(st.type==='order'){
+    const items = st.items || [];
+    body = `<input data-f="q" data-i="${i}" value="${esc(st.q)}" placeholder="Instruction">
+      <label class="lbl">Lines · type them in the right order (phones shuffle them)</label>
+      ${items.map((t,j)=>`<div class="optrow"><span class="num">${j+1}</span><input data-item="${i}" data-j="${j}" value="${esc(t)}" placeholder="Line ${j+1}">${items.length>3?`<button class="ib" data-act="delitem" data-i="${i}" data-j="${j}" title="Remove">✕</button>`:''}</div>`).join('')}
+      ${items.length<6?`<button class="btn small" data-act="additem" data-i="${i}">Add Line</button>`:''}
+      <div class="grid2" style="margin-top:12px"><div><label class="lbl" style="margin-top:0">Time</label>${timeSel(st,i)}</div><div><label class="lbl" style="margin-top:0">Who Answers</label>${whoSelect(st,i)}</div></div>
+      <p class="mini">All in the right spot: up to 1000 points. Otherwise 100 for each line in the right spot.</p>`;
+  }
+  if(st.type==='crowd') body = `<input data-f="q" data-i="${i}" value="${esc(st.q)}" placeholder="Question">
+    <p class="mini">Everyone types one answer. Top answer 1000 points, 2nd 600, 3rd 300, any other match 150. One-of-a-kind answers get 0.</p>`;
+  if(st.type==='partners') body = `<textarea data-f="q" data-i="${i}" rows="2">${esc(st.q)}</textarea>
+    <p class="mini">Pairs everyone on the app at random (a group of 3 if it's an odd number). You can shuffle again live.</p>`;
   if(st.type==='board') body = `<p class="mini" style="margin:0">Shows the top 10. People who never left the app get a "Focused" badge.</p>`;
   return `<div class="step" data-step="${i}">
     <div class="sh"><span class="num">${i+1}</span><span class="tag ${T.cls}">${T.label}</span>${st.auto?'<span class="tag">Auto</span>':''}<span class="grow"></span>
@@ -1121,7 +1347,7 @@ function stepEditor(st, i){
     <div class="ins"><select data-insert="${i+1}"><option value="">+ Add here</option>${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('')}</select></div>`;
 }
 function H_nextIsRead(i){ const p=plan(); return p.steps[i+1]?.type==='read'; }
-function timeSel(st,i){ return `<select data-f="time" data-i="${i}">${[10,15,20,30,45,60].map(s=>`<option value="${s}" ${st.time==s?'selected':''}>${s} seconds</option>`).join('')}</select>`; }
+function timeSel(st,i){ return `<select data-f="time" data-i="${i}">${[10,15,20,30,45,60,90].map(s=>`<option value="${s}" ${st.time==s?'selected':''}>${s} seconds</option>`).join('')}</select>`; }
 function hostPrep(){
   const p = plan();
   const lib = `<aside class="lib"><div class="row" style="margin-bottom:12px"><h3 class="grow" style="margin:0">Devotionals</h3><button class="btn small" data-act="newPlan">New</button></div>
@@ -1129,16 +1355,19 @@ function hostPrep(){
     </aside>`;
   if(!p) return `<div class="prep">${lib}<main class="pmain"><p class="muted">Pick or create a devotional.</p></main></div>`;
   const reads = p.steps.filter(s=>s.type==='read').length;
+  const G = gamesOf(p);
   return `<div class="prep">${lib}<main class="pmain">
     <input class="title-in" data-pf="title" value="${esc(p.title)}" placeholder="Devotional Title">
-    <p class="howto"><b>1.</b> Paste the devotional. <b>2.</b> Break it into pieces. <b>3.</b> Add games, then add your own questions anywhere. <b>4.</b> Start.</p>
+    <p class="howto"><b>1.</b> Paste the devotional. <b>2.</b> Break it into pieces. <b>3.</b> Pick tonight's games, then add your own questions anywhere. <b>4.</b> Start.</p>
     <label class="lbl">Devotional Text</label>
     <textarea data-pf="text" rows="8" placeholder="Paste the whole devotional thought here…" style="font-family:var(--serif)">${esc(p.text)}</textarea>
     <div class="row" style="margin-top:10px">
       <button class="btn" data-act="break">Break Into Pieces</button>
-      <button class="btn" data-act="games" ${reads?'':'disabled'}>Add Games Between Readings</button>
       <span class="mini grow">Pieces follow paragraphs, then sentences. About 30–45 seconds of reading each.</span>
     </div>
+    <div class="h2"><h2>Tonight's Games</h2><span class="mini grow">Pick what to play this time. The run order updates to match.</span><button class="btn small" data-act="surprise">Surprise Me</button></div>
+    <div class="gpick">${GAME_PICKS.map(([k,l,e,d])=>`<button class="gchip ${G[k]?'on':''}" data-act="toggleGame" data-k="${k}"><span class="ge">${e}</span><span><b>${l}</b><span class="gd">${esc(d)}</span></span><span class="tick">${G[k]?'✓':''}</span></button>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><button class="btn primary" data-act="games" ${reads?'':'disabled'}>${p.steps.some(s=>s.auto)?'Rebuild Games':'Add Tonight\'s Games'}</button><span class="mini grow">${reads?'Games go between the readings. Steps marked Auto get replaced; your own steps stay put.':'Break the devotional into pieces first.'}</span></div>
     <div class="h2"><h2>Run Order</h2><span class="mini">${p.steps.length} steps · ${reads} readings · about ${readMinutes(p)} min</span><span class="grow"></span>${p.steps.length?`<button class="btn small ghost danger" data-act="clearSteps">Clear</button>`:''}</div>
     <div class="ins" style="opacity:.6"><select data-insert="0"><option value="">+ Add at the start</option>${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('')}</select></div>
     ${p.steps.map((s,i)=>stepEditor(s,i)).join('') || `<p class="muted">Nothing yet. Paste text above and press Break Into Pieces, or add steps below.</p>`}
@@ -1156,6 +1385,8 @@ function hostPrep(){
 function prepareSteps(p){
   const steps = JSON.parse(JSON.stringify(p.steps)).filter(s=>{
     if(s.type==='mc'||s.type==='poll'){ const keep=(s.options||[]).map((o,j)=>[o,j]).filter(([o])=>String(o).trim()); if(s.type==='mc'){ s.correct = Math.max(0, keep.findIndex(([,j])=>j===s.correct)); } s.options = keep.map(([o])=>o); return s.options.length>=2; }
+    if(s.type==='who'){ const keep=(s.options||[]).map((o,j)=>[o,j]).filter(([o])=>String(o).trim()); s.correct = Math.max(0, keep.findIndex(([,j])=>j===s.correct)); s.options = keep.map(([o])=>o); return s.options.length>=2 && String(s.q).trim(); }
+    if(s.type==='order'){ s.items = (s.items||[]).map(t=>String(t).trim()).filter(Boolean); return s.items.length>=2; }
     if(s.type==='read') return String(s.text).trim();
     return true;
   });
@@ -1172,7 +1403,7 @@ async function startLive(){
   if(old) cleanupRoom(old, true).catch(()=>{});
   let code; for(let t=0;t<6;t++){ code = Array.from(crypto.getRandomValues(new Uint8Array(4)), b=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b%31]).join(''); const s = await F.getDoc(roomRef(code)); if(!s.exists()) break; }
   const {steps, catchMap} = prepareSteps(p);
-  await F.setDoc(roomRef(code), {code, title:p.title||'', planId:p.id, leader:localStorage.getItem('vesp_leader')||'Oliver', status:'live', createdAt:Date.now(), steps, catch:catchMap, idx:-1, phase:'open', openedAt:Date.now(), assign:{}, readDone:{}, results:{}, roster:{}, overlay:null, penalty:true, cnt:0});
+  await F.setDoc(roomRef(code), {code, title:p.title||'', planId:p.id, leader:localStorage.getItem('vesp_leader')||'Oliver', status:'live', createdAt:Date.now(), steps, catch:catchMap, idx:-1, phase:'open', openedAt:Date.now(), assign:{}, readDone:{}, results:{}, roster:{}, overlay:null, penalty:true, cnt:0, teams:{on:!!gamesOf(p).teams}, teamOf:{}, pairs:{}});
   localStorage.setItem('vesp_live', code);
   attachLive(code); H.tab='live'; renderHost();
 }
@@ -1188,7 +1419,24 @@ const syncRoster = debounce(()=>{
   const r=R(); if(!r || r.status!=='live') return;
   const ros={}; Object.values(H.players).forEach(p=>ros[p.id]={n:p.name, e:p.emoji||'🙂', s:p.score||0, a:!!p.away, c:p.awayCount||0});
   if(JSON.stringify(ros)!==JSON.stringify(r.roster||{})) upd({roster:ros});
+  if(r.teams?.on){
+    const tof = {...(r.teamOf||{})}; const up={};
+    playersArr().forEach(p=>{ if(tof[p.id]==null){ const c0=Object.values(tof).filter(x=>x===0).length, c1=Object.values(tof).filter(x=>x===1).length; tof[p.id] = c0<=c1?0:1; up['teamOf.'+p.id]=tof[p.id]; } });
+    if(Object.keys(up).length) upd(up);
+  }
 }, 700);
+function makeTeams(){
+  const on = shuffle(onlinePlayers()); const teamOf={};
+  on.forEach((p,i)=>teamOf[p.id]=i%2);
+  playersArr().forEach(p=>{ if(teamOf[p.id]==null){ const c0=Object.values(teamOf).filter(x=>x===0).length; teamOf[p.id] = c0<=Object.keys(teamOf).length-c0 ? 0 : 1; } });
+  return upd({teams:{on:true}, teamOf});
+}
+function makePairs(){
+  const ps = shuffle(onlinePlayers()); const groups=[];
+  for(let i=0;i<ps.length;i+=2) groups.push({m:ps.slice(i,i+2).map(p=>p.id)});
+  if(groups.length>1 && groups[groups.length-1].m.length===1){ const last=groups.pop(); groups[groups.length-1].m.push(last.m[0]); }
+  return groups;
+}
 function upd(o){ return F.updateDoc(roomRef(S.code), o).catch(e=>{ console.warn(e); toast('Could not reach the internet. Try again.'); }); }
 const curStep = () => R()?.steps?.[R().idx];
 const playersArr = () => Object.values(H.players).sort((a,b)=>a.joined-b.joined);
@@ -1227,6 +1475,7 @@ async function goTo(i){
     const who = resolveWho(st);
     up['assign.'+st.id] = who;
   }
+  if(st?.type==='partners' && !r.pairs?.[st.id]?.length) up['pairs.'+st.id] = makePairs();
   H.showLive = null;
   await upd(up);
 }
@@ -1239,22 +1488,43 @@ async function autoAssignReaders(){
 }
 function computeResults(st){
   const ans = answersFor(st.id);
-  if(st.type==='mc'||st.type==='poll'||st.type==='tf'){
+  if(['mc','poll','tf','who'].includes(st.type)){
     const n = st.type==='tf' ? 2 : st.options.length; const counts = Array(n).fill(0);
     ans.forEach(a=>{ if(typeof a.v==='number' && a.v<n) counts[a.v]++; });
     return {counts};
   }
   if(st.type==='gap') return {ok: ans.filter(a=>a.ok).length, total: ans.length};
+  if(st.type==='order') return {perfect: ans.filter(a=>a.ok).length, total: ans.length};
+  if(st.type==='crowd'){
+    const groups={};
+    ans.forEach(a=>{ const k=crowdKey(a.v); if(!k) return; const g = (groups[k] ||= {k, c:0, forms:{}, pids:[]}); g.c++; g.pids.push(a.pid); const f=String(a.v).trim().toLowerCase(); g.forms[f]=(g.forms[f]||0)+1; });
+    const arr = Object.values(groups).sort((a,b)=>b.c-a.c);
+    const tiers = [...new Set(arr.filter(g=>g.c>=2).map(g=>g.c))];
+    arr.forEach(g=>{ const t=tiers.indexOf(g.c); g.p = g.c<2 ? 0 : ([1000,600,300][t] ?? 150); g.a = Object.entries(g.forms).sort((x,y)=>y[1]-x[1])[0][0]; });
+    return {top: arr.slice(0,40).map(g=>({k:g.k, a:g.a, c:g.c, p:g.p})), _groups: arr};
+  }
   if(st.type==='cloud'){ const words={}; ans.forEach(a=>(Array.isArray(a.v)?a.v:[a.v]).forEach(w=>{ const k=norm(w); if(k) words[k]=(words[k]||0)+1; })); return {words, shown:true}; }
   if(st.type==='open') return {list: ans.sort((a,b)=>a.at-b.at).map(a=>({t:String(a.v).slice(0,400), n: st.anon?'':a.n})), shown:true};
   return {};
 }
-async function reveal(){ const st=curStep(); if(!st) return; await upd({phase:'reveal', ['results.'+st.id]: computeResults(st)}); }
+async function reveal(){
+  const st=curStep(); if(!st) return; const res = computeResults(st);
+  if(st.type==='crowd'){
+    if(!R().results?.[st.id]?.awarded && !H.awarded[st.id]){
+      H.awarded[st.id]=1;
+      const b=F.writeBatch(db); let any=0;
+      (res._groups||[]).forEach(g=>{ if(g.p) g.pids.forEach(pid=>{ if(H.players[pid]){ b.update(playerRef(S.code,pid), {score:F.increment(g.p)}); any++; } }); });
+      if(any) await b.commit();
+    }
+    res.awarded = true; delete res._groups;
+  }
+  await upd({phase:'reveal', ['results.'+st.id]: res});
+}
 function onAnswers(){
   const r=R(); const st=curStep(); if(!r || !st || r.status!=='live') return;
   const n = answersFor(st.id).length;
   if(r.cnt!==n && (QTYPES.includes(st.type))) upd({cnt:n});
-  if(TIMED.includes(st.type) || st.type==='poll'){
+  if(TIMED.includes(st.type) || st.type==='poll' || st.type==='crowd'){
     if(r.phase==='open' && n>0 && n>=eligibleCount(st) && !H.autoRevealed[st.id+r.openedAt]){ H.autoRevealed[st.id+r.openedAt]=1; setTimeout(reveal, 900); }
   }
   if(H.showLive===st.id) pushShown();
@@ -1303,18 +1573,23 @@ function hostLive(){
     const a = r.assign?.[st.id]||'all';
     const ans = answersFor(st.id);
     const list = st.type==='prayer' ? ans.sort((x,y)=>y.at-x.at).map(x=>`<div class="aitem">${fmt(x.v)}<div class="by">${x.anon?'Anonymous':esc(x.n)}</div></div>`).join('')
-      : (st.type==='open'||st.type==='cloud') ? ans.sort((x,y)=>x.at-y.at).map(x=>`<div class="aitem">${fmt(Array.isArray(x.v)?x.v.join(', '):x.v)}<div class="by">${esc(x.n)}</div></div>`).join('')
-      : ans.sort((x,y)=>(y.pts||0)-(x.pts||0)).map(x=>`<div class="aitem row" style="gap:8px"><span class="grow"><b>${esc(x.n)}</b></span>${r.phase==='reveal'&&st.type!=='poll'?(x.ok?`<span class="badge ok">+${x.pts}</span>`:'<span class="badge">✗</span>'):'<span class="badge ok">In</span>'}</div>`).join('');
+      : (st.type==='open'||st.type==='cloud'||st.type==='crowd') ? ans.sort((x,y)=>x.at-y.at).map(x=>`<div class="aitem">${fmt(Array.isArray(x.v)?x.v.join(', '):x.v)}<div class="by">${esc(x.n)}</div></div>`).join('')
+      : ans.sort((x,y)=>(y.pts||0)-(x.pts||0)).map(x=>`<div class="aitem row" style="gap:8px"><span class="grow"><b>${esc(x.n)}</b></span>${r.phase==='reveal'&&st.type!=='poll'?(x.ok?`<span class="badge ok">+${x.pts}</span>`:st.type==='order'?`<span class="badge">${x.right||0}/${st.items.length}</span>`:'<span class="badge">✗</span>'):'<span class="badge ok">In</span>'}</div>`).join('');
     const answeredIds = new Set(ans.map(x=>x.pid));
     const missing = a==='all' ? onlinePlayers().filter(p=>!answeredIds.has(p.id)).map(p=>p.name) : [];
     ctl = `<div class="panel"><h4>${TYPES[st.type].label} · ${n}${st.type!=='prayer'?' / '+eligibleCount(st):''} answered <span id="hostTimer" style="color:var(--amber);margin-left:8px"></span></h4>
-      ${st.type!=='prayer'?`<div class="row" style="margin-bottom:10px"><label class="mini">Who Answers</label>${personSelect('setWho', a, false)}<button class="btn small" data-act="randHot">Random Hot Seat</button></div>`:''}
+      ${!['prayer','crowd'].includes(st.type)?`<div class="row" style="margin-bottom:10px"><label class="mini">Who Answers</label>${personSelect('setWho', a, false)}<button class="btn small" data-act="randHot">Random Hot Seat</button></div>`:''}
       <div class="row" style="margin-bottom:10px">
-        ${['mc','tf','gap','poll'].includes(st.type) ? (r.phase==='reveal' ? `<button class="btn small" data-act="reopen">Reopen</button>` : `<button class="btn small primary" data-act="reveal">Reveal Answer</button>`) : ''}
+        ${['mc','tf','gap','poll','who','order','crowd'].includes(st.type) ? (r.phase==='reveal' ? `<button class="btn small" data-act="reopen">Reopen</button>` : `<button class="btn small primary" data-act="reveal">Reveal Answer</button>`) : ''}
         ${['open','cloud'].includes(st.type) ? (r.results?.[st.id]?.shown ? `<button class="btn small" data-act="hideAns">Hide From Screens</button>` : `<button class="btn small primary" data-act="showAns">Show On Screens</button>`) : ''}
         ${missing.length && r.phase!=='reveal' ? `<span class="mini">Waiting on: ${esc(missing.slice(0,8).join(', '))}${missing.length>8?'…':''}</span>`:''}
       </div>
       <div class="alist">${list || '<span class="mini">No answers yet.</span>'}</div></div>`;
+  } else if(st?.type==='partners'){
+    const groups = r.pairs?.[st.id] || [];
+    ctl = `<div class="panel"><h4>Prayer Partners · ${groups.length} ${groups.length===1?'group':'groups'}</h4>
+      <div class="row" style="margin-bottom:10px"><button class="btn small primary" data-act="shufflePairs">Shuffle Partners</button><span class="mini">Someone joined late? Shuffle to include them.</span></div>
+      <div class="alist">${groups.map(g=>`<div class="aitem">${g.m.map(id=>esc((H.players[id]?.emoji||'')+' '+(H.players[id]?.name||'?'))).join(' &amp; ')}</div>`).join('') || '<span class="mini">No one on the app yet.</span>'}</div></div>`;
   }
   const people = `<aside class="people">
     <div class="panel" style="margin-top:0"><h4>Keep Their Attention</h4><div class="tools">
@@ -1326,8 +1601,12 @@ function hostLive(){
     <label class="check" style="margin-top:10px"><input type="checkbox" data-act="penalty" ${r.penalty!==false?'checked':''}> −100 points for leaving the app</label>
     ${r.overlay?.kind==='check' ? `<p class="mini" style="margin:8px 0 0">${Object.values(H.answers).filter(a=>a.step==='chk'+r.overlay.id).length} of ${onlinePlayers().length} tapped so far</p>`:''}
     </div>
+    <div class="panel"><h4>Teams</h4>
+      ${r.teams?.on ? teamBattle() + `<div class="row"><button class="btn small" data-act="shuffleTeams">Shuffle Teams</button><button class="btn small" data-act="teamsOff">Turn Off</button></div><p class="mini">Tap the ⭐/🌊 next to someone to move them.</p>`
+        : `<p class="mini" style="margin-top:0">Split everyone into ⭐ Stars vs 🌊 Waves. Team score is the average per person, so uneven teams stay fair.</p><button class="btn small primary" data-act="shuffleTeams">Make Teams</button>`}
+    </div>
     <div class="panel"><h4>People · ${ps.length} joined${ps.some(p=>p.away)?` · <span style="color:var(--bad)">${ps.filter(p=>p.away).length} away</span>`:''}</h4>
-      ${ps.map(p=>`<div class="prow"><span class="st-dot ${p.away?'away':''}" title="${p.away?'Left the app right now':'On the app'}"></span><span>${esc(p.emoji||'🙂')}</span><span class="nm" title="${esc(p.name)}">${esc(p.name)}</span>${p.awayCount?`<span class="badge" title="Times they left the app">left ${p.awayCount}×</span>`:''}<span class="sc">${p.score||0}</span>
+      ${ps.map(p=>`<div class="prow"><span class="st-dot ${p.away?'away':''}" title="${p.away?'Left the app right now':'On the app'}"></span>${r.teams?.on?`<button class="ib" data-act="swapTeam" data-id="${p.id}" title="Switch team">${TEAMS[r.teamOf?.[p.id]]?.e||'·'}</button>`:''}<span>${esc(p.emoji||'🙂')}</span><span class="nm" title="${esc(p.name)}">${esc(p.name)}</span>${p.awayCount?`<span class="badge" title="Times they left the app">left ${p.awayCount}×</span>`:''}<span class="sc">${p.score||0}</span>
         <button class="ib" data-act="spotOne" data-id="${p.id}" title="Spotlight">◎</button><button class="ib" data-act="kick" data-id="${p.id}" title="Remove">✕</button></div>`).join('') || '<p class="mini">No one yet. Share the code.</p>'}
     </div>
     <div class="panel"><h4>Readers</h4>
@@ -1356,6 +1635,23 @@ const ACT = {
   /* player */
   async readDone(){ const st=curStep(); confetti(60); sfx('good'); await F.updateDoc(roomRef(P.code), {['readDone.'+st.id]: true}); await F.updateDoc(playerRef(P.code,P.pid), {score:F.increment(200)}); },
   choose(b){ const st=curStep(); if(P.ans[st.id]) return; answer(st, +b.dataset.i); },
+  orderTap(b){ const st=curStep(); if(P.ans[st.id]) return; const i=+b.dataset.i; const pick=[...(P.orderPick[st.id]||[])]; const k=pick.indexOf(i); if(k>=0) pick.splice(k); else pick.push(i); P.orderPick[st.id]=pick; sfx('pop'); vibrate(15); renderPlayer(true); },
+  orderSend(){ const st=curStep(); const pick=P.orderPick[st.id]||[]; if(P.ans[st.id] || pick.length!==st.items.length) return; answer(st, pick); },
+  toggleGame(b){ const p=plan(); const G=gamesOf(p); p.games={...G, [b.dataset.k]: !G[b.dataset.k]}; if(p.steps.some(s=>s.auto) && b.dataset.k!=='teams') addGames(p, true); saveLib(); renderHost(); },
+  surprise(){
+    const p=plan(); const pick = shuffle(['tf','gap','order','crowd','cloud']).slice(0,3);
+    p.games = {mc:true, prayer:true, open:Math.random()<0.6, listen:Math.random()<0.7, who:Math.random()<0.6, partners:Math.random()<0.4, teams:Math.random()<0.5, tf:false,gap:false,order:false,crowd:false,cloud:false};
+    pick.forEach(k=>p.games[k]=true); p.whoSeed = uid(4);
+    if(p.steps.some(s=>s.type==='read')) addGames(p, true);
+    saveLib(); renderHost(); toast('Mixed up a new lineup. Tap any game to change it.');
+  },
+  whoBank(b){ const st=plan().steps[+b.dataset.i]; Object.assign(st, whoQuestion(uid(5), plan().text)); delete st.auto; saveLib(); renderHost(); },
+  additem(b){ plan().steps[+b.dataset.i].items.push(''); saveLib(); renderHost(); },
+  delitem(b){ plan().steps[+b.dataset.i].items.splice(+b.dataset.j,1); saveLib(); renderHost(); },
+  shufflePairs(){ const st=curStep(); upd({['pairs.'+st.id]: makePairs()}); },
+  shuffleTeams(){ makeTeams(); },
+  teamsOff(){ upd({'teams.on':false}); },
+  swapTeam(b){ const cur=R().teamOf?.[b.dataset.id]; upd({['teamOf.'+b.dataset.id]: cur===0?1:0}); },
   pickEmoji(b){ P.emoji=b.dataset.e; document.querySelectorAll('.emo button').forEach(x=>x.classList.toggle('on', x===b)); const h=document.querySelector('input[name=emoji]'); if(h) h.value=P.emoji; sfx('pop'); },
   mute(b){ localStorage.setItem('vesp_mute', muted()?'0':'1'); b.textContent = muted()?'🔇':'🔊'; sfx('pop'); },
   async react(b){
@@ -1435,9 +1731,9 @@ document.addEventListener('change', e=>{
   if(t.dataset.leader!==undefined){ localStorage.setItem('vesp_leader', t.value.trim()||'Leader'); if(S.code && R()?.status==='live') upd({leader:t.value.trim()||'Leader'}); return; }
   if(t.dataset.insert!==undefined && t.value){ plan().steps.splice(+t.dataset.insert, 0, mk(t.value)); saveLib(); renderHost(); return; }
   if(t.dataset.who!==undefined){ const st=plan().steps[+t.dataset.who]; st.who = t.value==='name' ? 'name:' : t.value; saveLib(); renderHost(); return; }
-  if(t.dataset.correct!==undefined){ plan().steps[+t.dataset.correct].correct = +t.value; saveLib(); return; }
+  if(t.dataset.correct!==undefined){ const st=plan().steps[+t.dataset.correct]; st.correct = +t.value; delete st.auto; saveLib(); return; }
   if(t.dataset.f && t.dataset.i!==undefined && (t.tagName==='SELECT' || t.type==='checkbox')){
-    const st=plan().steps[+t.dataset.i]; const f=t.dataset.f;
+    const st=plan().steps[+t.dataset.i]; const f=t.dataset.f; delete st.auto;
     st[f] = t.type==='checkbox' ? t.checked : f==='time' ? +t.value : f==='correct' ? t.value==='true' : t.value;
     saveLib(); if(f==='mode') renderHost(); return;
   }
@@ -1454,8 +1750,9 @@ document.addEventListener('input', e=>{
   const p = plan(); if(!p) return;
   if(t.dataset.pf){ p[t.dataset.pf]=t.value; saveLib(); return; }
   if(t.dataset.whoname!==undefined){ p.steps[+t.dataset.whoname].who='name:'+t.value; saveLib(); return; }
-  if(t.dataset.opt!==undefined){ p.steps[+t.dataset.opt].options[+t.dataset.j]=t.value; saveLib(); return; }
-  if(t.dataset.f && t.dataset.i!==undefined && t.tagName!=='SELECT' && t.type!=='checkbox'){ p.steps[+t.dataset.i][t.dataset.f]=t.value; saveLib(); }
+  if(t.dataset.opt!==undefined){ const st=p.steps[+t.dataset.opt]; st.options[+t.dataset.j]=t.value; delete st.auto; saveLib(); return; }
+  if(t.dataset.item!==undefined){ const st=p.steps[+t.dataset.item]; st.items[+t.dataset.j]=t.value; delete st.auto; saveLib(); return; }
+  if(t.dataset.f && t.dataset.i!==undefined && t.tagName!=='SELECT' && t.type!=='checkbox'){ const st=p.steps[+t.dataset.i]; st[t.dataset.f]=t.value; delete st.auto; saveLib(); }
 });
 document.addEventListener('selectionchange', ()=>{ const a=document.activeElement; if(a?.dataset?.readta!==undefined) H.cursor[+a.dataset.readta]=a.selectionStart; });
 document.addEventListener('submit', async e=>{
@@ -1468,6 +1765,7 @@ document.addEventListener('submit', async e=>{
     if(kind==='gap'){ const v=String(fd.get('g')||'').trim(); if(!v) return; await answer(st, v); }
     if(kind==='cloud'){ const v=String(fd.get('w')||'').trim().split(/\s+/).slice(0,2).join(' '); if(!v) return; await answer(st, v); }
     if(kind==='open'){ const v=String(fd.get('t')||'').trim(); if(!v) return; const prev=P.ans[st.id]; await answer(st, v, {}); if(prev){ toast('Answer updated.'); } }
+    if(kind==='crowd'){ const v=String(fd.get('c')||'').trim(); if(!v) return; await answer(st, v); }
     if(kind==='prayer'){ const v=String(fd.get('t')||'').trim(); if(!v) return; await answer(st, v, {anon: !!fd.get('anon')}); toast('Sent privately.'); }
   }catch(err){ console.error(err); toast('Could not send. Check your internet.'); }
 });
