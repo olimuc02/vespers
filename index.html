@@ -394,6 +394,45 @@ const playersCol = c => F.collection(db,'vespers_rooms',c,'players');
 const answersCol = c => F.collection(db,'vespers_rooms',c,'answers');
 const playerRef = (c,id) => F.doc(db,'vespers_rooms',c,'players',id);
 const answerRef = (c,id) => F.doc(db,'vespers_rooms',c,'answers',id);
+// The devotional itself (steps + word-catch words) lives in its own doc so the live room doc
+// stays tiny: every tap of Next only sends a few bytes to each phone.
+const planRef = c => F.doc(db,'vespers_rooms',c,'plan','main');
+function mergeRoom(){ S.room = S.live ? {...S.live, steps: S.plan?.steps || S.live.steps || [], catch: S.plan?.catch || S.live.catch || {}} : null; }
+// Firestore REST value -> plain JS (used by the backup poll)
+function fsVal(v){
+  if(!v) return null;
+  if('mapValue' in v){ const o={}; Object.entries(v.mapValue.fields||{}).forEach(([k,x])=>o[k]=fsVal(x)); return o; }
+  if('arrayValue' in v) return (v.arrayValue.values||[]).map(fsVal);
+  if('integerValue' in v) return +v.integerValue;
+  if('doubleValue' in v) return +v.doubleValue;
+  if('stringValue' in v) return v.stringValue;
+  if('booleanValue' in v) return v.booleanValue;
+  return null;
+}
+// Live room listener for phones, big screen and host. Phones/screen also do a light backup check
+// every 3 s straight over HTTP, so a flaky church Wi-Fi stream can't leave someone stuck on an old slide.
+function watchRoom(code, cb, backup){
+  S.live = undefined; S.plan = undefined;
+  const fire = ()=>{ if(S.live===undefined) return; if(S.live && S.plan===undefined && !S.live.steps) return; mergeRoom(); cb(); };
+  const u1 = F.onSnapshot(roomRef(code), s=>{ const d=s.data()||null; if(d && S.live && (d.rev||0) < (S.live.rev||0)) return; S.live=d; fire(); });
+  const u2 = F.onSnapshot(planRef(code), s=>{ S.plan = s.exists() ? s.data() : null; fire(); });
+  let t = null;
+  if(backup){
+    const poll = async ()=>{
+      if(document.hidden || !S.live) return;
+      try{
+        const res = await fetch(`https://firestore.googleapis.com/v1/projects/${FB.projectId}/databases/(default)/documents/vespers_rooms/${code}?key=${FB.apiKey}`, {cache:'no-store'});
+        if(!res.ok) return;
+        const d = fsVal({mapValue:{fields:(await res.json()).fields||{}}});
+        if((d.rev||0) > (S.live?.rev||0)){ S.live = d; fire(); }
+      }catch(e){}
+    };
+    t = setInterval(poll, 3000);
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) poll(); });
+  }
+  return ()=>{ u1(); u2(); if(t) clearInterval(t); };
+}
+function throttle(fn, ms){ let last=0, t=null; return (...a)=>{ const wait = last+ms-Date.now(); clearTimeout(t); if(wait<=0){ last=Date.now(); fn(...a); } else t=setTimeout(()=>{ last=Date.now(); fn(...a); }, wait); }; }
 
 /* ------------------------------ helpers ------------------------------ */
 const $ = s => document.querySelector(s);
@@ -1095,7 +1134,7 @@ async function playerJoin(code, name, emoji){
   S.code = code;
   try{ document.documentElement.requestFullscreen?.()?.catch?.(()=>{}); }catch(e){}
   wakeLock();
-  F.onSnapshot(roomRef(code), s=>{ S.room = s.data() || null; renderPlayer(); renderOverlay(); });
+  watchRoom(code, ()=>{ renderPlayer(); renderOverlay(); }, true);
   watchReactions(code);
   F.onSnapshot(playerRef(code,pid), s=>{
     if(!s.exists()){
@@ -1205,12 +1244,11 @@ async function startScreen(){
   const code = (params.get('screen')||'').toUpperCase(); S.code = code;
   await cloud();
   watchReactions(code);
-  F.onSnapshot(roomRef(code), s=>{
-    S.room = s.data()||null;
+  watchRoom(code, ()=>{
     if(!S.room){ $('#app').innerHTML = `<div class="stage center mt muted">No session with code ${esc(code)}.</div>`; return; }
     $('#app').innerHTML = `${R().idx>=0 && R().status!=='ended' ? `<div class="corner">Join: <b>${esc(code)}</b></div>`:''}` + stage('screen');
     renderOverlay();
-  });
+  }, true);
 }
 
 /* =========================================================================
@@ -1669,7 +1707,8 @@ async function startLive(){
   if(old) cleanupRoom(old, true).catch(()=>{});
   let code; for(let t=0;t<6;t++){ code = Array.from(crypto.getRandomValues(new Uint8Array(4)), b=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b%31]).join(''); const s = await F.getDoc(roomRef(code)); if(!s.exists()) break; }
   const {steps, catchMap} = prepareSteps(p);
-  await F.setDoc(roomRef(code), {code, title:p.title||'', planId:p.id, leader:localStorage.getItem('vesp_leader')||'Oliver', status:'live', createdAt:Date.now(), steps, catch:catchMap, idx:-1, phase:'open', openedAt:Date.now(), assign:{}, readDone:{}, results:{}, roster:{}, overlay:null, penalty:true, cnt:0, teams:{on:!!gamesOf(p).teams}, teamOf:{}, pairs:{}});
+  await F.setDoc(planRef(code), {steps, catch:catchMap});
+  await F.setDoc(roomRef(code), {code, title:p.title||'', planId:p.id, leader:localStorage.getItem('vesp_leader')||'Oliver', status:'live', createdAt:Date.now(), rev:0, idx:-1, phase:'open', openedAt:Date.now(), assign:{}, readDone:{}, results:{}, roster:{}, overlay:null, penalty:true, cnt:0, teams:{on:!!gamesOf(p).teams}, teamOf:{}, pairs:{}});
   localStorage.setItem('vesp_live', code);
   attachLive(code); H.tab='live'; renderHost();
 }
@@ -1677,7 +1716,7 @@ function attachLive(code){
   H.unsub.forEach(u=>u()); H.unsub=[]; S.code = code; H.players={}; H.answers={};
   const rr = debounce(renderHost, 60);
   if(!H.rxOn){ H.rxOn=1; watchReactions(code); }
-  H.unsub.push(F.onSnapshot(roomRef(code), s=>{ S.room = s.data()||null; if(!S.room){ S.code=null; } rr(); }));
+  H.unsub.push(watchRoom(code, ()=>{ if(!S.room){ S.code=null; } rr(); }));
   H.unsub.push(F.onSnapshot(playersCol(code), s=>{ H.players={}; s.forEach(d=>H.players[d.id]={id:d.id, ...d.data()}); syncRoster(); rr(); }));
   H.unsub.push(F.onSnapshot(answersCol(code), s=>{ H.answers={}; s.forEach(d=>H.answers[d.id]={id:d.id, ...d.data()}); onAnswers(); rr(); }));
 }
@@ -1690,7 +1729,7 @@ const syncRoster = debounce(()=>{
     playersArr().forEach(p=>{ if(tof[p.id]==null){ const c0=Object.values(tof).filter(x=>x===0).length, c1=Object.values(tof).filter(x=>x===1).length; tof[p.id] = c0<=c1?0:1; up['teamOf.'+p.id]=tof[p.id]; } });
     if(Object.keys(up).length) upd(up);
   }
-}, 700);
+}, 2000);
 function makeTeams(){
   const on = shuffle(onlinePlayers()); const teamOf={};
   on.forEach((p,i)=>teamOf[p.id]=i%2);
@@ -1703,7 +1742,7 @@ function makePairs(){
   if(groups.length>1 && groups[groups.length-1].m.length===1){ const last=groups.pop(); groups[groups.length-1].m.push(last.m[0]); }
   return groups;
 }
-function upd(o){ return F.updateDoc(roomRef(S.code), o).catch(e=>{ console.warn(e); toast('Could not reach the internet. Try again.'); }); }
+function upd(o){ return F.updateDoc(roomRef(S.code), {...o, rev:F.increment(1)}).catch(e=>{ console.warn(e); toast('Could not reach the internet. Try again.'); }); }
 const curStep = () => R()?.steps?.[R().idx];
 const playersArr = () => Object.values(H.players).sort((a,b)=>a.joined-b.joined);
 const onlinePlayers = () => playersArr().filter(p=>!p.away);
@@ -1789,12 +1828,15 @@ async function reveal(){
 function onAnswers(){
   const r=R(); const st=curStep(); if(!r || !st || r.status!=='live') return;
   const n = answersFor(st.id).length;
-  if(r.cnt!==n && (QTYPES.includes(st.type))) upd({cnt:n});
+  if(r.cnt!==n && (QTYPES.includes(st.type))) pushCnt();
   if(TIMED.includes(st.type) || st.type==='poll' || st.type==='crowd'){
     if(r.phase==='open' && n>0 && n>=eligibleCount(st) && !H.autoRevealed[st.id+r.openedAt]){ H.autoRevealed[st.id+r.openedAt]=1; setTimeout(reveal, 900); }
   }
   if(H.showLive===st.id) pushShown();
 }
+// "N answered" count on the big screen: at most one write every 1.5 s so a burst of answers
+// never queues up in front of the leader's Next tap.
+const pushCnt = throttle(()=>{ const r=R(), st=curStep(); if(!r || !st || r.status!=='live') return; const n=answersFor(st.id).length; if(r.cnt!==n) upd({cnt:n}); }, 1500);
 const pushShown = debounce(()=>{ const st=curStep(); if(st && H.showLive===st.id) upd({['results.'+st.id]: computeResults(st)}); }, 800);
 setInterval(()=>{
   if(MODE!=='host') return;
@@ -1807,7 +1849,7 @@ async function cleanupRoom(code, deleteRoom){
   const [ps, as] = await Promise.all([F.getDocs(playersCol(code)), F.getDocs(answersCol(code))]);
   const docs = [...ps.docs, ...as.docs];
   for(let i=0;i<docs.length;i+=400){ const b=F.writeBatch(db); docs.slice(i,i+400).forEach(d=>b.delete(d.ref)); await b.commit(); }
-  if(deleteRoom) await F.deleteDoc(roomRef(code));
+  if(deleteRoom){ await F.deleteDoc(planRef(code)).catch(()=>{}); await F.deleteDoc(roomRef(code)); }
 }
 async function endSession(){
   if(!confirm('End the session for everyone? Final scores show on every phone, then names, answers and prayer requests are wiped.')) return;
@@ -1900,7 +1942,7 @@ function personSelect(act, cur, isRead, sid=''){
    ========================================================================= */
 const ACT = {
   /* player */
-  async readDone(){ const st=curStep(); confetti(60); sfx('good'); await F.updateDoc(roomRef(P.code), {['readDone.'+st.id]: true}); await F.updateDoc(playerRef(P.code,P.pid), {score:F.increment(200)}); },
+  async readDone(){ const st=curStep(); confetti(60); sfx('good'); await F.updateDoc(roomRef(P.code), {['readDone.'+st.id]: true, rev:F.increment(1)}); await F.updateDoc(playerRef(P.code,P.pid), {score:F.increment(200)}); },
   choose(b){ const st=curStep(); if(P.ans[st.id]) return; answer(st, +b.dataset.i); },
   preview(b){ const p=plan(); let i=-1; if(b.dataset.id){ const {steps}=prepareSteps(p); i=Math.max(0, steps.findIndex(s=>s.id===b.dataset.id)); } H.pv={i, reveal:false, asReader:false}; renderHost(); },
   pvGo(b){ H.pv.i += +b.dataset.d; H.pv.reveal=false; renderHost(); },
@@ -1978,7 +2020,7 @@ const ACT = {
   addopt(b){ plan().steps[+b.dataset.i].options.push(''); saveLib(); renderHost(); },
   delopt(b){ const st=plan().steps[+b.dataset.i]; const j=+b.dataset.j; st.options.splice(j,1); if(st.correct>=st.options.length || st.correct===j) st.correct=0; else if(st.correct>j) st.correct--; saveLib(); renderHost(); },
   startLive(){ startLive().catch(e=>{ console.error(e); toast('Could not start. Check your internet.'); }); },
-  async pushSteps(){ const {steps,catchMap}=prepareSteps(plan()); const r=R(); const cur=r.steps[r.idx]; let idx=cur?steps.findIndex(s=>s.id===cur.id):r.idx; if(idx<0) idx=Math.min(r.idx, steps.length-1); await upd({steps, catch:{...(r.catch||{}), ...catchMap}, idx, title:plan().title||''}); toast('Live session updated.'); },
+  async pushSteps(){ const {steps,catchMap}=prepareSteps(plan()); const r=R(); const cur=r.steps[r.idx]; let idx=cur?steps.findIndex(s=>s.id===cur.id):r.idx; if(idx<0) idx=Math.min(r.idx, steps.length-1); await F.setDoc(planRef(S.code), {steps, catch:{...(r.catch||{}), ...catchMap}}); await upd({idx, title:plan().title||''}); toast('Live session updated.'); },
   go(b){ goTo(+b.dataset.i); },
   next(){ goTo(R().idx+1); },
   prev(){ goTo(R().idx-1); },
